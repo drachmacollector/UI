@@ -322,7 +322,7 @@ export class SliceView {
     this.camera = new THREE.PerspectiveCamera(24, w / h, 0.1, 50);
     this.mat = brainMaterial(true, pr, 2.4);
     const g = brainGeometry(build);
-    g.setDrawRange(0, Math.floor(build.count * 0.55));
+    g.setDrawRange(0, Math.floor(build.count * 0.32)); // subsample: slices are small
     this.scene.add(new THREE.Points(g, this.mat));
     const slabGeo = new THREE.BoxGeometry(0.1, 1.5, 0.22);
     this.slab = new THREE.Mesh(slabGeo, new THREE.MeshBasicMaterial({ color: 0x35c3d6, transparent: true, opacity: 0.32, depthTest: false, blending: THREE.AdditiveBlending }));

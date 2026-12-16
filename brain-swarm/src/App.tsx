@@ -88,7 +88,7 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
   useEffect(() => {
     const scene = new BrainScene(canvas.current!, CORTEX_W, CORTEX_H, build);
     const views = (['axial', 'coronal', 'sagittal'] as const).map((a, i) => new SliceView(slices.current[i]!, 236, 168, build, a));
-    let raf = 0, last = performance.now(), lastPhase = -1;
+    let raf = 0, last = performance.now(), lastPhase = -1, frameNo = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const t = appTime();
@@ -96,7 +96,7 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
       const ph = phaseAt(t);
       if (ph !== lastPhase) { lastPhase = ph; setPhase(ph); scene.setActive(ph === 6 ? -1 : ORDER[ph], ph === 6); }
       const info: FrameInfo = scene.frame(t, dt);
-      views.forEach((v) => v.frame(t, scene.active, scene.consensus));
+      if ((frameNo = (frameNo + 1) % 2) === 0) views.forEach((v) => v.frame(t, scene.active, scene.consensus)); // slices at half rate
       info.screen.forEach((s, i) => {
         const el = labels.current[i];
         if (!el) return;

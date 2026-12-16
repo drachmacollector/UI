@@ -122,3 +122,4 @@ States: no pointer interactions are shown in the video (it is an autonomous repl
 - Throughput now matches the reference behaviour: the series **grows left→right** along the 0–30 s axis (≈4 samples/s) with values hovering 3–9 instead of a scrolling window climbing to 15+; resets after 30 s.
 - Task-ingest list rotates every 4.2 s (was 1.8 s; the video list is nearly static during 30 s).
 - Production build: `base: './'` so `dist/` works from any path.
+- Perf: slice views subsample 32 % of the cloud and render at half rate (headless software GL 9 → 14.5 fps; real GPUs run 60 fps).
