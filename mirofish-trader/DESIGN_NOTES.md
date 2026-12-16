@@ -72,3 +72,7 @@ JetBrains Mono. Balance 38 px/700 with soft pink glow; price 17 px/600; trader m
 - Balance loops every 58 s (the length of the reference) so the compounding effect repeats.
 
 ## Refinement log
+
+### Pass 1
+- Swarm graph toned down to match the reference: node mix now 4:3:2:1:1 (bear:bull:median:catalyst:cluster), smaller cores (1.4–7.4 px), dimmer grey/white nodes, softer glow (40 %), longer but fainter edge web (190 px, ≤10 % alpha).
+- Wallet balance enlarged 38 → 44 px to match the on-video proportion of "$981.34".

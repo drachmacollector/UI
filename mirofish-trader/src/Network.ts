@@ -18,7 +18,7 @@ export class SwarmNet {
   constructor(ctx: CanvasRenderingContext2D, w: number, h: number) {
     this.ctx = ctx; this.w = w; this.h = h;
     const R = rng(77);
-    const kinds: Kind[] = ['bear', 'bear', 'bear', 'bull', 'bull', 'median', 'median', 'catalyst', 'cluster', 'cluster'];
+    const kinds: Kind[] = ['bear', 'bear', 'bear', 'bear', 'bull', 'bull', 'bull', 'median', 'median', 'catalyst', 'cluster'];
     for (let i = 0; i < 150; i++) {
       const z = Math.pow(R(), 1.6); // most nodes far away
       this.nodes.push({
@@ -49,8 +49,8 @@ export class SwarmNet {
       for (let j = i + 1; j < this.nodes.length; j++) {
         const b = this.nodes[j];
         const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-        if (d2 < 150 * 150 && Math.abs(a.z - b.z) < 0.35) {
-          const al = (1 - Math.sqrt(d2) / 150) * 0.12 * (0.4 + (a.z + b.z) * 0.5);
+        if (d2 < 190 * 190 && Math.abs(a.z - b.z) < 0.4) {
+          const al = (1 - Math.sqrt(d2) / 190) * 0.1 * (0.5 + (a.z + b.z) * 0.5);
           ctx.strokeStyle = `rgba(200,60,130,${al})`;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         }
@@ -61,13 +61,13 @@ export class SwarmNet {
     ctx.font = '500 10px "JetBrains Mono", monospace';
     for (const n of sorted) {
       const [r, g, b] = COLORS[n.kind];
-      const base = 2 + n.z * 7;
+      const base = 1.4 + n.z * 6;
       const blur = n.z > 0.82 ? (n.z - 0.82) * 5 : 0; // near nodes are out of focus
       const rad = base * (1 + blur * 0.9) * (1 + n.flare * 0.6);
-      const alpha = (0.45 + n.z * 0.55) * (blur ? 0.55 : 1);
+      const alpha = (0.3 + n.z * 0.6) * (blur ? 0.5 : 1) * (n.kind === 'cluster' || n.kind === 'median' ? 0.6 : 1);
       // glow
       const glow = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, rad * (2.6 + n.flare * 2));
-      glow.addColorStop(0, `rgba(${r},${g},${b},${alpha * 0.55})`);
+      glow.addColorStop(0, `rgba(${r},${g},${b},${alpha * 0.4})`);
       glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
       ctx.fillStyle = glow;
       ctx.beginPath(); ctx.arc(n.x, n.y, rad * (2.6 + n.flare * 2), 0, Math.PI * 2); ctx.fill();
