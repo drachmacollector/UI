@@ -109,3 +109,10 @@ States: no pointer interactions are shown in the video (it is an autonomous repl
 - Camera pulled back (dist 4.25 → 4.75) and look-at raised so the brain sits lower in the viewport with the cerebellum visible, as in the video.
 - Sulci noise frequency lowered (3.1 → 2.5) and the second octave reduced so gyri read as long smooth "worms" instead of fragmented speckle; gyrus fill lighter and denser for the milky x-ray look.
 - Chat rows keyed by message so only the new row animates (previously every row re-faded on each focus change); message text darkened to ink.
+
+### Pass 2 (animation & camera)
+- Side-by-side sequence at 1/5/9/26 s showed the camera azimuth was 90° off (our az 90° looked at the frontal pole; the video's az 67° is a side view). Orbit now maps az 90° → right-hemisphere side view, frontal lobe on the right.
+- Brain silhouette reshaped: stronger temporal-lobe bulge, flatter/higher frontal underside, larger and denser cerebellum tucked under the occipital lobe; camera distance 5.2 for the video's ~75 % panel width.
+- Gyri frequency lowered again (2.05) with thinner iso-band → fewer, longer, smoother sulci; added a **fresnel rim** (edge-on surface points darken/thicken) for the glassy dark outline of the reference; active lobe fill alpha ×2.3 for the broad cyan wash.
+- X-ray sweep re-timed to ≈7.5 s and ≈18 s (video shows it at 8 s and 18 s).
+- Fixed a crash for negative timeline values (`?t` smaller than load time) in the phase calculation; labels near the viewport edges now flip inward instead of being clipped.

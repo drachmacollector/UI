@@ -12,7 +12,7 @@ const CYCLE = PHASE * 6 * LOOPS + 7; // …then "consensus · 6/6" holds (video:
 
 /** Which agent is in focus at time t (6 = consensus). */
 export function phaseAt(t: number) {
-  const c = t % CYCLE;
+  const c = ((t % CYCLE) + CYCLE) % CYCLE;
   return c >= PHASE * 6 * LOOPS ? 6 : Math.floor(c / PHASE) % 6;
 }
 const ORDER = [0, 1, 4, 2, 5, 3]; // planner, research, coder, critic, executor, memory (AGENTS indices)
@@ -100,7 +100,7 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
       info.screen.forEach((s, i) => {
         const el = labels.current[i];
         if (!el) return;
-        const left = s.x < CORTEX_W * 0.5;
+        const left = s.x < 230 ? false : s.x > CORTEX_W - 250 ? true : s.x < CORTEX_W * 0.5;
         el.style.transform = `translate(${s.x}px, ${s.y}px)`;
         el.dataset.side = left ? 'l' : 'r';
         el.style.opacity = s.front ? '1' : '0.72';

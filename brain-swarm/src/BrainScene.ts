@@ -13,11 +13,11 @@ const ORCH = new THREE.Vector3(0.02, 0.08, 0.0);
 function cerebrumRadius(x: number, y: number, z: number) {
   let r = 1;
   // overall ellipsoid proportions
-  const ex = 1.0, ey = y > 0 ? 0.74 : 0.5, ez = 0.8;
+  const ex = 1.0, ey = y > 0 ? 0.72 : (x > 0.3 ? 0.36 : 0.5), ez = 0.8;
   r = 1 / Math.sqrt((x * x) / (ex * ex) + (y * y) / (ey * ey) + (z * z) / (ez * ez));
   // temporal lobe: bulge down + forward on lateral sides
   const tl = Math.exp(-(((x - 0.15) / 0.45) ** 2) - (((y + 0.45) / 0.3) ** 2)) * Math.min(1, Math.abs(z) * 1.6);
-  r *= 1 + 0.18 * tl;
+  r *= 1 + 0.3 * tl;
   // under-side notch between temporal & frontal (sylvian area)
   r *= 1 - 0.12 * Math.exp(-(((x - 0.45) / 0.18) ** 2) - (((y + 0.25) / 0.2) ** 2));
   // occipital slightly pointed
@@ -59,17 +59,17 @@ export function buildBrain(total = 150000): BrainBuild {
     const r = cerebrumRadius(dx, dy, dz);
     const shell = 1 - Math.pow(R(), 3) * 0.05; // slight thickness
     const x = dx * r * shell, y = dy * r * shell, z = dz * r * shell;
-    const n = noise(x * 2.5 + (z > 0 ? 0 : 9), y * 2.8, z * 2.5) + 0.14 * noise(x * 6.0, y * 6.0, z * 6.0);
+    const n = noise(x * 2.05 + (z > 0 ? 0 : 9), y * 2.3, z * 2.05) + 0.1 * noise(x * 5.0, y * 5.0, z * 5.0);
     const an = Math.abs(n);
-    if (an < 0.05) push(x, y, z, 1); // sulcus line (dark)
-    else if (an < 0.09 && R() < 0.5) push(x, y, z, 4); // soft edge of sulcus
+    if (an < 0.04) push(x, y, z, 1); // sulcus line (dark)
+    else if (an < 0.08 && R() < 0.45) push(x, y, z, 4); // soft edge of sulcus
     else if (R() < 0.42) push(x, y, z, 0); // gyrus fill
   }
   // cerebellum (striped, lighter)
-  const cb = new THREE.Vector3(-0.58, -0.5, 0);
+  const cb = new THREE.Vector3(-0.6, -0.5, 0);
   for (let i = 0; i < total * 0.1; i++) {
     const u = R() * 2 - 1, th = R() * Math.PI * 2, s = Math.sqrt(1 - u * u);
-    const x = cb.x + s * Math.cos(th) * 0.36, y = cb.y + u * 0.2, z = cb.z + s * Math.sin(th) * 0.6;
+    const x = cb.x + s * Math.cos(th) * 0.4, y = cb.y + u * 0.24, z = cb.z + s * Math.sin(th) * 0.62;
     const stripe = Math.abs(Math.sin((y - cb.y) * 70 + Math.cos(z * 3) * 1.5));
     if (stripe > 0.93) push(x, y, z, 2);
     else if (R() < 0.25) push(x, y, z, 5);
@@ -118,6 +118,9 @@ const VERT = /* glsl */ `
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
+    vec3 nrm = normalize(normalMatrix * normalize(position * vec3(1.0, 1.35, 1.25)));
+    float rim = 1.0 - abs(dot(nrm, normalize(-mv.xyz)));
+    rim = smoothstep(0.72, 0.98, rim) * step(aKind, 1.5) * step(-0.5, -abs(aKind - 0.5) + 1.0);
     int li = int(aLobe + 0.5);
     float act = 0.0;
     for (int i = 0; i < 6; i++) { if (i == li) act = uActive[i]; }
@@ -128,17 +131,20 @@ const VERT = /* glsl */ `
     vec3 cyanInk = vec3(0.06, 0.50, 0.58);
     vec3 cyan = vec3(0.22, 0.68, 0.76);
     vec3 c; float a; float s;
-    if (aKind < 0.5)      { c = mix(vec3(0.55,0.6,0.62), cyan, act); a = 0.3; s = 1.0; }   // gyrus fill
-    else if (aKind < 1.5) { c = mix(ink, cyanInk, act);   a = 0.72; s = 1.25; }  // sulcus
+    if (aKind < 0.5)      { c = mix(vec3(0.55,0.6,0.62), cyan, act); a = 0.2; s = 1.0; }   // gyrus fill
+    else if (aKind < 1.5) { c = mix(ink, cyanInk, act);   a = 0.62; s = 1.25; }  // sulcus
     else if (aKind < 2.5) { c = mix(vec3(0.35,0.4,0.42), cyan, act * 0.4); a = 0.35; s = 1.0; } // cerebellum stripes
     else if (aKind < 3.5) { c = mix(grey, cyan, act);     a = 0.12; s = 1.0; }   // interior haze
     else if (aKind < 4.5) { c = mix(vec3(0.25,0.3,0.32), cyanInk, act); a = 0.45; s = 1.1; }
-    else                  { c = vec3(0.55, 0.6, 0.62);    a = 0.16; s = 1.0; }   // cerebellum fill / stem
+    else                  { c = vec3(0.5, 0.55, 0.57);    a = 0.24; s = 1.0; }   // cerebellum fill / stem
     if (uDark > 0.5) { // slice views: dense dark rendering
       c = mix(vec3(0.10, 0.22, 0.26), vec3(0.18, 0.62, 0.72), act);
       if (aKind > 0.5 && aKind < 1.5) c = mix(vec3(0.03,0.07,0.09), vec3(0.1,0.45,0.55), act);
       a = aKind > 4.5 ? 0.25 : 0.55;
     }
+    // glassy silhouette: surface points seen edge-on get darker & denser
+    if (uDark < 0.5 && aKind < 1.5) { c = mix(c, mix(ink, cyanInk, act), rim * 0.85); a = mix(a, 0.75, rim); s *= 1.0 + rim * 0.3; }
+    if (aKind < 0.5) a *= 1.0 + 1.3 * act;
     // x-ray sweep gap
     float gap = smoothstep(0.012, 0.03, abs(position.x - uSweep));
     a *= mix(0.0, 1.0, gap);
@@ -267,7 +273,7 @@ export class BrainScene {
     u.uConsensus.value = this.consensus;
     u.uTime.value = t;
     // x-ray sweep every ~10 s
-    const st = (t % 10.5) / 2.6;
+    const st = ((((t - 7.5) % 10.5) + 10.5) % 10.5) / 2.6; // sweeps at ≈7.5 s and ≈18 s like the video
     this.sweep = st < 1 ? -1.1 + st * 2.2 : 9;
     u.uSweep.value = this.sweep;
     this.tracts.bundles.forEach((b, i) => {
@@ -281,10 +287,11 @@ export class BrainScene {
     const az = 53 + t * 18.1;
     const el = 13 + 5.5 * Math.sin(t * 0.33 + 0.4);
     const zoom = 1.03 + 0.08 * Math.sin(t * 0.23 + 1.2);
-    const dist = 4.75 / zoom;
+    const dist = 5.2 / zoom;
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
-    this.camera.position.set(Math.sin(a) * Math.cos(e) * dist, Math.sin(e) * dist + 0.05, Math.cos(a) * Math.cos(e) * dist);
-    this.camera.lookAt(0.04, 0.1, 0);
+    // az 90° = viewing the right hemisphere side-on with the frontal lobe to the right (matches the readout in the video)
+    this.camera.position.set(Math.cos(a) * Math.cos(e) * dist, Math.sin(e) * dist + 0.05, Math.sin(a) * Math.cos(e) * dist);
+    this.camera.lookAt(0.0, 0.0, 0);
     this.renderer.render(this.scene, this.camera);
 
     const v = new THREE.Vector3();
