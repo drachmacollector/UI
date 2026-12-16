@@ -59,11 +59,11 @@ export function buildBrain(total = 150000): BrainBuild {
     const r = cerebrumRadius(dx, dy, dz);
     const shell = 1 - Math.pow(R(), 3) * 0.05; // slight thickness
     const x = dx * r * shell, y = dy * r * shell, z = dz * r * shell;
-    const n = noise(x * 3.1 + (z > 0 ? 0 : 9), y * 3.4, z * 3.1) + 0.22 * noise(x * 6.5, y * 6.5, z * 6.5);
+    const n = noise(x * 2.5 + (z > 0 ? 0 : 9), y * 2.8, z * 2.5) + 0.14 * noise(x * 6.0, y * 6.0, z * 6.0);
     const an = Math.abs(n);
-    if (an < 0.045) push(x, y, z, 1); // sulcus line (dark)
+    if (an < 0.05) push(x, y, z, 1); // sulcus line (dark)
     else if (an < 0.09 && R() < 0.5) push(x, y, z, 4); // soft edge of sulcus
-    else if (R() < 0.33) push(x, y, z, 0); // gyrus fill
+    else if (R() < 0.42) push(x, y, z, 0); // gyrus fill
   }
   // cerebellum (striped, lighter)
   const cb = new THREE.Vector3(-0.58, -0.5, 0);
@@ -128,8 +128,8 @@ const VERT = /* glsl */ `
     vec3 cyanInk = vec3(0.06, 0.50, 0.58);
     vec3 cyan = vec3(0.22, 0.68, 0.76);
     vec3 c; float a; float s;
-    if (aKind < 0.5)      { c = mix(grey, cyan, act);     a = 0.28; s = 1.0; }   // gyrus fill
-    else if (aKind < 1.5) { c = mix(ink, cyanInk, act);   a = 0.85; s = 1.35; }  // sulcus
+    if (aKind < 0.5)      { c = mix(vec3(0.55,0.6,0.62), cyan, act); a = 0.3; s = 1.0; }   // gyrus fill
+    else if (aKind < 1.5) { c = mix(ink, cyanInk, act);   a = 0.72; s = 1.25; }  // sulcus
     else if (aKind < 2.5) { c = mix(vec3(0.35,0.4,0.42), cyan, act * 0.4); a = 0.35; s = 1.0; } // cerebellum stripes
     else if (aKind < 3.5) { c = mix(grey, cyan, act);     a = 0.12; s = 1.0; }   // interior haze
     else if (aKind < 4.5) { c = mix(vec3(0.25,0.3,0.32), cyanInk, act); a = 0.45; s = 1.1; }
@@ -281,10 +281,10 @@ export class BrainScene {
     const az = 53 + t * 18.1;
     const el = 13 + 5.5 * Math.sin(t * 0.33 + 0.4);
     const zoom = 1.03 + 0.08 * Math.sin(t * 0.23 + 1.2);
-    const dist = 4.25 / zoom;
+    const dist = 4.75 / zoom;
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
     this.camera.position.set(Math.sin(a) * Math.cos(e) * dist, Math.sin(e) * dist + 0.05, Math.cos(a) * Math.cos(e) * dist);
-    this.camera.lookAt(0, -0.02, 0);
+    this.camera.lookAt(0.04, 0.1, 0);
     this.renderer.render(this.scene, this.camera);
 
     const v = new THREE.Vector3();

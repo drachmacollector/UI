@@ -251,7 +251,7 @@ function AgentChat({ phase }: { phase: number }) {
       <div className="tabs">{CHAT_TABS.map((t) => <span key={t} className={t === active ? 'tab on' : 'tab'}>{t}</span>)}</div>
       <div className="msgs">
         {seq.map((m, i) => (
-          <div className={'msg' + (i === 4 ? ' cur' : '')} key={i + m.who + phase}>
+          <div className={'msg' + (i === 4 ? ' cur' : '')} key={m.who + m.msg.slice(0, 12)}>
             <span className="n">0{i + 1}</span><span className="who">{m.who}</span>
             <span className="txt">{i === 4 ? shown : m.msg}{i === 4 && <span className="caret" />}</span>
           </div>

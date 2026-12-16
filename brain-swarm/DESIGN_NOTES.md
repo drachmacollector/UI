@@ -103,3 +103,9 @@ States: no pointer interactions are shown in the video (it is an autonomous repl
 
 ## Refinement log
 
+
+### Pass 1
+- Re-measured focus timing from the focus-card header at 1 fps: switched from 4.2 s/agent to **2.0 s/agent**, order planner→research→coder→critic→executor→memory, two loops, then consensus (≈24 s).
+- Camera pulled back (dist 4.25 → 4.75) and look-at raised so the brain sits lower in the viewport with the cerebellum visible, as in the video.
+- Sulci noise frequency lowered (3.1 → 2.5) and the second octave reduced so gyri read as long smooth "worms" instead of fragmented speckle; gyrus fill lighter and denser for the milky x-ray look.
+- Chat rows keyed by message so only the new row animates (previously every row re-faded on each focus change); message text darkened to ink.

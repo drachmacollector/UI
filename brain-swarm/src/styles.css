@@ -143,7 +143,7 @@ body { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--ink)
 .msg { display: flex; height: 29px; align-items: center; font-size: 12px; animation: rowIn .35s ease-out both; }
 .msg .n { width: 42px; color: var(--dim-2); font-size: 11px; }
 .msg .who { width: 158px; color: var(--cyan-ink); font-weight: 500; }
-.msg .txt { color: var(--ink-2); }
+.msg .txt { color: var(--ink); }
 .msg.cur { background: var(--cyan-bg); margin-left: -8px; padding-left: 8px; }
 .caret { display: inline-block; width: 7px; height: 14px; background: var(--cyan); vertical-align: -2px; margin-left: 1px; animation: blink .9s steps(1) infinite; }
 
