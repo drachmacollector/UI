@@ -9,7 +9,7 @@ const LOOP = 58; // the reference video compounds $1.54 → $385k over ~58 s, th
 /** Compounding balance curve (exponential, like the reference). */
 export function balanceAt(t: number) {
   const tt = t % LOOP;
-  return 1.54 * Math.exp(0.2182 * tt) * (1 + 0.012 * Math.sin(tt * 3.1));
+  return 1.54 * Math.exp(0.214 * tt) * (1 + 0.012 * Math.sin(tt * 3.1));
 }
 
 function useRafCanvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, t: number) => void, fps = 30) {

@@ -23,7 +23,7 @@ export class SwarmNet {
       const z = Math.pow(R(), 1.6); // most nodes far away
       this.nodes.push({
         x: R() * w, y: R() * h, z, vx: (R() - 0.5) * 6, vy: (R() - 0.5) * 3,
-        kind: kinds[Math.floor(R() * kinds.length)], tag: R() < 0.32 ? TAGS[Math.floor(R() * TAGS.length)] : null,
+        kind: z > 0.8 ? (R() < 0.6 ? 'bear' : 'bull') : kinds[Math.floor(R() * kinds.length)], tag: R() < 0.32 ? TAGS[Math.floor(R() * TAGS.length)] : null,
         flare: 0, ph: R() * 10,
       });
     }

@@ -76,3 +76,7 @@ JetBrains Mono. Balance 38 px/700 with soft pink glow; price 17 px/600; trader m
 ### Pass 1
 - Swarm graph toned down to match the reference: node mix now 4:3:2:1:1 (bear:bull:median:catalyst:cluster), smaller cores (1.4–7.4 px), dimmer grey/white nodes, softer glow (40 %), longer but fainter edge web (190 px, ≤10 % alpha).
 - Wallet balance enlarged 38 → 44 px to match the on-video proportion of "$981.34".
+
+### Pass 2 (animation timing)
+- 3-frame sequence (10/30/50 s) vs. video: balance read $13.60 / $1,055 / $82.8k against the video's $11.38 / $901 / $77.5k. Re-fitted the growth constant from those three samples: k = 0.2182 → **0.214 /s** (now within ≈3 %).
+- Foreground (out-of-focus) nodes restricted to bear/bull colours — the big bokeh discs in the reference are always red or green.
