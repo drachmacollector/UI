@@ -85,3 +85,7 @@ JetBrains Mono everywhere (the video's font is a geometric mono — closest Goog
 - 4-frame sequence (3/8/14/22 s) vs. the video: the colour band was drifting randomly. Now the **amber band travels clockwise ≈12°/s** (bottom-left @3 s → left @8 s → top @14 s) and a rim-masked teal band bursts around 8 s and 22 s, as in the reference.
 - Rose: the amber "hot" domain now moves every ≈5.5 s (right → left → lower-left → right) and swells to full radius, matching the video's sequence.
 - Pareto: amber highlight stays on StaleBench, then jumps to Timeout (≈22 s in the video).
+
+### Pass 3 (detail)
+- 2× zoomed comparison of the telemetry column: the cypher and hacks traces were drawn across the wrong labels. Re-stacked the DISCOVERY LOAD block so each trace sits directly under its label (square wave y 9–23, cypher y 63, hacks baseline y 96) — now matches the reference layering.
+- Idea-diversity bars 4 → 4.5 px; sandbox-pod palette weighted towards greys (the reference shows mostly idle grey pods with sparse colour).

@@ -122,26 +122,26 @@ function DiscoveryLoad() {
     for (let x = 0; x <= 290; x++) {
       const ph = (x + t * 40) / 26;
       const sq = Math.tanh(Math.sin(ph * Math.PI) * 6);
-      const y = 20 - sq * 9;
+      const y = 16 - sq * 7;
       x ? c.lineTo(x, y) : c.moveTo(x, y);
     }
     c.stroke();
     c.shadowBlur = 0;
     // cypher queries sine
     c.lineWidth = 1.6; c.strokeStyle = '#8fb0e8'; c.beginPath();
-    for (let x = 0; x <= 290; x++) { const y = 68 + Math.sin((x + t * 30) / 30) * 4; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    for (let x = 0; x <= 290; x++) { const y = 47 + Math.sin((x + t * 30) / 30) * 3.5; x ? c.lineTo(x, y) : c.moveTo(x, y); }
     c.stroke();
     // hacks blocked bumps
     c.strokeStyle = '#ff4d6a'; c.lineWidth = 1.6; c.beginPath();
-    for (let x = 0; x <= 290; x++) { const ph = ((x + t * 24) % 72) / 72; const y = 112 - Math.pow(Math.sin(ph * Math.PI), 6) * 9; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    for (let x = 0; x <= 290; x++) { const ph = ((x + t * 24) % 72) / 72; const y = 80 - Math.pow(Math.sin(ph * Math.PI), 6) * 8; x ? c.lineTo(x, y) : c.moveTo(x, y); }
     c.stroke();
   });
   const tick = useTick(700);
   return (
     <div className="rp p-load">
       <div className="rp-h"><span>DISCOVERY LOAD · 90 S</span><b className="amber">{(92 + Math.sin(tick) * 0.9).toFixed(1)}</b></div>
-      <div className="rp-h sub" style={{ top: 50 }}><span>CYPHER QUERIES / S</span><b>{286 + (tick % 5)}</b></div>
-      <div className="rp-h sub red" style={{ top: 82 }}><span>HACKS BLOCKED / S</span><b>{(4.2 + (tick % 4) * 0.3).toFixed(1)}</b></div>
+      <div className="rp-h sub" style={{ top: 44 }}><span>CYPHER QUERIES / S</span><b>{286 + (tick % 5)}</b></div>
+      <div className="rp-h sub red" style={{ top: 72 }}><span>HACKS BLOCKED / S</span><b>{(4.2 + (tick % 4) * 0.3).toFixed(1)}</b></div>
       <canvas ref={ref} className="load-cv" />
     </div>
   );
@@ -218,7 +218,7 @@ function Telemetry({ t }: { t: number }) {
 
 function Pods() {
   const tick = useTick(450);
-  const cols = ['#3b4252', '#3b4252', '#c8ccd6', '#9d8cff', '#f2a73a', '#3fc6b8', '#3b4252', '#ff5a6e'];
+  const cols = ['#3b4252', '#3b4252', '#4a5160', '#3b4252', '#c8ccd6', '#9d8cff', '#f2a73a', '#3fc6b8', '#ff5a6e'];
   const [cells, setCells] = useState(() => Array.from({ length: 32 }, (_, i) => cols[(i * 5 + (i >> 2)) % cols.length]));
   useEffect(() => { if (tick) setCells((c) => { const n = [...c]; for (let k = 0; k < 3; k++) n[Math.floor(Math.random() * 32)] = cols[Math.floor(Math.random() * (cols.length - 1))]; return n; }); }, [tick]);
   return (

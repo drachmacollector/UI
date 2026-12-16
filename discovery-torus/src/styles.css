@@ -65,11 +65,11 @@ body { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--text
 .rp-h.sub { position: absolute; left: 16px; right: 16px; }
 .rp-h.red, .rp-h.red b { color: var(--red); }
 .p-load { height: 134px; }
-.load-cv { position: absolute; left: 16px; top: 18px; }
+.load-cv { position: absolute; left: 16px; top: 16px; }
 .p-idea { height: 138px; }
 .idea-caret { position: absolute; left: 4px; top: 54px; font-size: 9px; color: var(--amber); }
 .idea-bars { margin-top: 10px; display: flex; flex-direction: column; gap: 2.5px; }
-.idea-bars i { display: block; height: 4px; transition: width .4s ease; }
+.idea-bars i { display: block; height: 4.5px; transition: width .4s ease; }
 .p-split { height: 106px; }
 .split-l { display: flex; justify-content: space-between; font-size: 10.5px; margin-top: 4px; font-weight: 500; }
 .split-bars { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin-top: 4px; }
