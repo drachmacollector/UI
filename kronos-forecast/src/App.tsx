@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stage } from '../../shared/Stage';
 import { appTime, fmt, setupCanvas } from '../../shared/util';
-import { CH, CW, FAN_STEP, KronosEngine, NOW_X, PH, ROUNDS, ROUND_LEN, priceToY, type RoundState } from './Engine';
+import { CH, CW, FAN_STEP, KronosEngine, LOOP_LEN, NOW_X, PH, ROUNDS, ROUND_LEN, priceToY, type RoundState } from './Engine';
 
 export const W = 1340, H = 1140;
 const FAN_END = NOW_X + 14 + 24 * FAN_STEP;
@@ -121,7 +121,7 @@ export function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
   const verdict = s.phase === 'verdict';
-  const finale = s.round === ROUNDS && s.local > 5;
+  const finale = s.t > LOOP_LEN - 4.2; // caption appears ≈53 s in the reference
   return (
     <Stage width={W} height={H} background="#010507">
       <div className="app">
@@ -141,7 +141,7 @@ export function App() {
         <Tags s={s} />
         <div className={'finale' + (finale ? ' on' : '')}>candles become <b>tokens.</b> the next move, predicted.<small>Kronos · 100 futures per round · scored against the real candle</small></div>
         <div className="bottom"><NextPanel s={s} /><Terminal s={s} /></div>
-        <div className="timeline"><i style={{ width: `${((s.t % (ROUND_LEN * ROUNDS)) / (ROUND_LEN * ROUNDS)) * 100}%` }} /></div>
+        
       </div>
     </Stage>
   );

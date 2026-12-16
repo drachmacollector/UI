@@ -6,11 +6,13 @@ const STEP = 12.8; // candle spacing
 export const FAN_STEP = 20.3; // forecast step spacing (fan ends ≈100 px before the price axis)
 const HORIZON = 24;
 const N_PATHS = 100;
-export const ROUND_LEN = 10.6;
+export const ROUND_LEN = 9.3;
+export const LOOP_LEN = 54; // reference length: 5 scored rounds, then a held 6th forecast with the closing caption
+const VERDICTS = [false, true, true, true, true]; // round 1 is a MISS in the reference, later rounds HIT
 export const ROUNDS = 5;
 
 // Phase boundaries within a round (seconds) — measured from the reference video (see DESIGN_NOTES)
-export const PH = { newCandles: 0, tokens: 1.6, spray: 2.8, median: 4.0, reading: 5.0, real: 7.2, verdict: 8.4, collapse: 9.6 };
+export const PH = { newCandles: 0, tokens: 1.9, spray: 2.8, median: 3.8, reading: 4.6, real: 6.0, verdict: 7.2, collapse: 8.4 };
 
 export type Candle = { o: number; h: number; l: number; c: number };
 export type RoundState = {
@@ -18,8 +20,8 @@ export type RoundState = {
   median: number; p90: number; p10: number; last: number; hit: boolean | null; spreadProgress: number;
 };
 
-const priceToY = (p: number) => 520 - (p - 81000) * 0.16; // 160 px per 1000 USD (matches the axis)
-export const yToPrice = (y: number) => 81000 + (520 - y) / 0.16;
+const priceToY = (p: number) => 542 - (p - 81000) * 0.154; // 154 px per 1000 USD (axis measured: 84,000 @ y80, 79,000 @ y850)
+export const yToPrice = (y: number) => 81000 + (542 - y) / 0.154;
 export { priceToY };
 
 function smooth(a: number, b: number, x: number) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
@@ -69,6 +71,11 @@ export class KronosEngine {
       const col = this.paths.map((p) => p[k]).sort((a, b) => a - b);
       this.median.push(col[50]); this.p90.push(col[89]); this.p10.push(col[10]);
     }
+    // steer the mock "real" candles so the verdict sequence matches the reference
+    const want = VERDICTS[r % VERDICTS.length];
+    const target = want ? this.median[6] + (this.p90[6] - this.median[6]) * (R() - 0.5) * 0.8 : this.p90[6] + 120 + R() * 120;
+    const delta = target - this.real[6];
+    for (let k = 1; k <= HORIZON; k++) this.real[k] += delta * Math.min(1, k / 6);
   }
   /** At round end the real candles become history. */
   commitReal() {
@@ -76,9 +83,11 @@ export class KronosEngine {
     while (this.candles.length > 52) this.candles.shift();
   }
 
-  state(t: number): RoundState {
-    const r = Math.floor(t / ROUND_LEN);
-    const local = t - r * ROUND_LEN;
+  state(tAbs: number): RoundState {
+    const t = tAbs % LOOP_LEN;
+    let r = Math.floor(t / ROUND_LEN);
+    let local = t - r * ROUND_LEN;
+    if (r >= ROUNDS) { r = ROUNDS; local = Math.min(local, PH.reading + 0.8); } // final forecast holds
     if (r !== this.round) {
       if (this.round >= 0) this.commitReal();
       this.startRound(r);
@@ -95,7 +104,7 @@ export class KronosEngine {
     const status = phase === 'verdict' ? (hit ? 'HIT · inside p10-p90' : 'MISS · outside p10-p90') : phase;
     const grow = smooth(PH.median, PH.reading, local);
     return {
-      round: (r % ROUNDS) + 1, phase, status, t, local,
+      round: Math.min(r + 1, ROUNDS), phase, status, t, local,
       median: local >= PH.median ? this.median[0] + (this.median[HORIZON] - this.median[0]) * grow : this.last(),
       p90: this.p90[HORIZON], p10: this.p10[HORIZON], last: this.last(), hit,
       spreadProgress: grow,

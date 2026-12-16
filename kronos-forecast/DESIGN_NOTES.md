@@ -48,20 +48,23 @@ JetBrains Mono. Big median 52 px/600 gold with glow; p90/p10 17 px/600; pills 11
 - **NOW slab**: translucent glass column with bright centre line and teal glow; floor glow beneath.
 - **Bottom panels**: big median, p90/p10/spread, slider with red/teal segments + gold marker; terminal with numbered lines, agent column, command, status, blinking caret.
 
-## Interactions & animations (video timestamps) — one round ≈10.6 s, 5 rounds
+## Interactions & animations (video timestamps) — one round = 9.3 s, 5 rounds, 54 s loop
+
+Measured from the 1 fps overview (sprays visible at 5, 14, 23, 32, 42 s → period 9.3 s) and 5 fps / 2 fps animation passes (3.8–7 s, 8–16 s). Round 1 starts at ≈1.8 s of the video.
 
 | Phase | Round-relative | Video (round 1) | What happens |
 |---|---|---|---|
-| new candles in | 0–1.6 s | ≈2.4–4.0 s | newest candles fade in left of NOW (staggered 0.18 s) |
-| candles → tokens | 1.6–2.8 s | ≈4.0–4.6 s | particles stream into the orb, orb swells, rings spin faster |
-| next 24 · 100 futures | 2.8–4.0 s | ≈4.6–5.6 s | paths spray right, tips sparkle, jittery |
-| median / bands | 4.0–5.0 s | ≈5.6–6.6 s | gold median grows left→right, p10/p90 bands + tags fade in, big number counts |
-| reading the spread | 5.0–7.2 s | ≈6.6–8.5 s | hold; paths settle |
-| real candle lands | 7.2–8.4 s | ≈8.5–9.4 s | 6 real candles appear one by one right of NOW |
-| verdict | 8.4–9.6 s | ≈9.5–10.5 s | ring pulse + HIT/MISS (round 1 in the video is a MISS) |
-| collapse | 9.6–10.6 s | ≈10.5–11.5 s | fan fades, real candles join history, ROUND n+1 |
+| new candles in | 0–1.9 s | 1.8–3.7 s | newest candles fade in left of NOW (staggered 0.18 s) |
+| candles → tokens | 1.9–2.8 s | 3.7–4.6 s | particles stream into the orb, orb swells, rings spin faster |
+| next 24 · 100 futures | 2.8–3.8 s | 4.6–5.6 s | paths spray right, tips sparkle, jittery |
+| median / bands | 3.8–4.6 s | 5.6–6.4 s | gold median grows left→right, p10/p90 bands + tags fade in, big number counts |
+| reading the spread | 4.6–6.0 s | 6.4–7.8 s | hold; paths settle |
+| real candle lands | 6.0–7.2 s | 7.8–9.0 s | 6 real candles appear one by one right of NOW |
+| verdict | 7.2–8.4 s | 9.0–10.2 s | ring pulse (40→66 px, 0.5 s) + HIT/MISS; round 1 = MISS (orange, 9 s), rounds 2–5 = HIT (green, 18/27/…/46 s) |
+| collapse | 8.4–9.3 s | 10.2–11.1 s | fan fades, real candles join history, ROUND n+1 |
+| final hold | 46.5–54 s | 48–54 s | a 6th forecast is drawn and held at "reading the spread" |
 
-Other: after round 5 (≈53 s) the caption "candles become **tokens.** the next move, predicted." fades in at the top (1 s ease).
+Other: at ≈50–53 s the caption "candles become **tokens.** the next move, predicted." fades in at the top (1 s ease).
 Terminal reveals lines over time; axis tags track the forecast values.
 
 ## Assumptions
@@ -76,3 +79,9 @@ Terminal reveals lines over time; axis tags track the forecast values.
 - Fan made denser and more saturated like the reference: per-path volatility 70–190 → 95–245 (p10–p90 spread ≈ $1.3–1.9k), alpha .3 → .42, 1.25 px strokes plus a faint 5 px bloom stroke on every third path; colour now by outcome vs. the **median** (±$260) instead of vs. the start price, so the top of the fan reads green-teal and the bottom red.
 - NOW slab moved to x 684 (video: 345/670 of the UI width).
 - History candles given more vertical range (noise 150 → 210) to match the reference's choppier left side.
+
+### Pass 2 (animation timing)
+- Round period corrected **10.6 s → 9.3 s** and all phase boundaries re-measured (table above); verified with a 6-frame side-by-side sequence (video 4.8/5.8/7.0/8.6/9.8/11.1 s vs. ours) — spray, median growth, real-candle landing, verdict ring and collapse now land within ≈0.2 s.
+- Verdict sequence matches the reference (MISS in round 1, HIT afterwards): the mock "real" path is steered into/outside the p10–p90 band.
+- Loop is now 54 s: 5 scored rounds + a held 6th forecast with the closing caption fading in ≈4 s before the loop restarts.
+- Price axis re-measured: 154 px per $1 000, 81,000 at y 542.
