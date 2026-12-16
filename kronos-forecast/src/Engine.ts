@@ -1,7 +1,7 @@
 import { rng } from '../../shared/util';
 
 export const CW = 1340, CH = 960; // chart canvas (design px)
-export const NOW_X = 668; // x of the NOW slab
+export const NOW_X = 684; // x of the NOW slab
 const STEP = 12.8; // candle spacing
 export const FAN_STEP = 20.3; // forecast step spacing (fan ends ≈100 px before the price axis)
 const HORIZON = 24;
@@ -38,7 +38,7 @@ export class KronosEngine {
     let p = 80450;
     for (let i = 0; i < 52; i++) {
       const o = p;
-      p = p + (80700 - p) * 0.06 + Math.sin(i / 4) * 55 + (this.R() - 0.5) * 150 + (i > 46 ? 60 : 0);
+      p = p + (80700 - p) * 0.06 + Math.sin(i / 4) * 70 + (this.R() - 0.5) * 210 + (i > 46 ? 70 : 0);
       this.candles.push(this.mkCandle(o, p));
     }
   }
@@ -60,7 +60,7 @@ export class KronosEngine {
     for (let i = 0; i < N_PATHS; i++) {
       const path = [start];
       const d = drift * 0.6 + (R() - 0.5) * 50;
-      const vol = 70 + R() * 120;
+      const vol = 95 + R() * 150;
       for (let k = 1; k <= HORIZON; k++) path.push(path[k - 1] + d + (R() - 0.5) * 2 * vol);
       this.paths.push(path);
     }
@@ -157,11 +157,13 @@ export class KronosEngine {
       for (let i = 0; i < this.paths.length; i++) {
         const p = this.paths[i];
         const end = p[HORIZON];
-        const up = end >= p[0] + 150, down = end <= p[0] - 150;
-        const base = up ? '70,235,190' : down ? '255,70,105' : '60,215,225';
+        const med = this.median[HORIZON];
+        const up = end >= med + 260, down = end <= med - 260;
+        const base = up ? '50,225,175' : down ? '255,60,95' : '40,205,212';
         const reach = Math.min(HORIZON, sprayP * HORIZON * (0.7 + 0.3 * ((i * 37) % 10) / 10));
-        const a = (0.3 - settle * 0.1) * fade;
-        c.strokeStyle = `rgba(${base},${a})`; c.lineWidth = 1;
+        const a = (0.42 - settle * 0.12) * fade;
+        c.lineWidth = 1.25;
+        c.strokeStyle = `rgba(${base},${a * 0.75})`;
         c.beginPath();
         for (let k = 0; k <= Math.ceil(reach); k++) {
           const kk = Math.min(k, reach);
@@ -171,6 +173,7 @@ export class KronosEngine {
           k === 0 ? c.moveTo(xs(0), priceToY(v)) : c.lineTo(xs(kk), priceToY(v) + jitter);
         }
         c.stroke();
+        if (i % 3 === 0) { c.lineWidth = 5; c.strokeStyle = `rgba(${base},${a * 0.12})`; c.stroke(); }
         // spark at the tip while spraying
         if (sprayP < 1 && i % 2 === 0) {
           const i0 = Math.floor(reach); const v = p[i0];

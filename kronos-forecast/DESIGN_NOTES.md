@@ -71,3 +71,8 @@ Terminal reveals lines over time; axis tags track the forecast values.
 - The source's first round starts ~2.4 s into the video; our t=0 is the start of round 1.
 
 ## Refinement log
+
+### Pass 1
+- Fan made denser and more saturated like the reference: per-path volatility 70–190 → 95–245 (p10–p90 spread ≈ $1.3–1.9k), alpha .3 → .42, 1.25 px strokes plus a faint 5 px bloom stroke on every third path; colour now by outcome vs. the **median** (±$260) instead of vs. the start price, so the top of the fan reads green-teal and the bottom red.
+- NOW slab moved to x 684 (video: 345/670 of the UI width).
+- History candles given more vertical range (noise 150 → 210) to match the reference's choppier left side.
