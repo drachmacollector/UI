@@ -42,7 +42,7 @@ function Ticker({ t }: { t: number }) {
 function Wallet({ t }: { t: number }) {
   const bal = balanceAt(t);
   const tt = t % LOOP;
-  const trades = 11 + Math.floor(tt * 2.3);
+  const trades = 4 + Math.floor(tt * 4.67); // video: 13 trades @2 s, 144 @30 s
   const pct = ((bal / 1.54 - 1) * 100);
   return (
     <div className="card wallet glowcard">
@@ -55,7 +55,7 @@ function Wallet({ t }: { t: number }) {
       <div className="w-stats">
         <div><small>TRADES</small><b>{trades}</b></div>
         <div><small>WIN</small><b>100.0%</b></div>
-        <div><small>X</small><b>{(2.4 + (tt / LOOP) * 7).toFixed(2)}</b></div>
+        <div><small>X</small><b>{(2.0 + tt * 0.233).toFixed(2)}</b></div>
       </div>
     </div>
   );
@@ -65,7 +65,7 @@ function PriceChart({ t }: { t: number }) {
   const [candles, setCandles] = useState(() => {
     const out: { o: number; c: number; h: number; l: number }[] = [];
     let p = 77600;
-    for (let i = 0; i < 64; i++) { const drift = 7 + Math.sin(i / 6) * 22; const c = p + drift + rand(-26, 26); out.push({ o: p, c, h: Math.max(p, c) + rand(2, 14), l: Math.min(p, c) - rand(2, 14) }); p = c; }
+    for (let i = 0; i < 64; i++) { const drift = 8 + Math.sin(i / 9) * 10; const c = p + drift + rand(-42, 42); out.push({ o: p, c, h: Math.max(p, c) + rand(2, 14), l: Math.min(p, c) - rand(2, 14) }); p = c; }
     return out;
   });
   const tick = useTick(900);

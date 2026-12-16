@@ -80,3 +80,9 @@ JetBrains Mono. Balance 38 px/700 with soft pink glow; price 17 px/600; trader m
 ### Pass 2 (animation timing)
 - 3-frame sequence (10/30/50 s) vs. video: balance read $13.60 / $1,055 / $82.8k against the video's $11.38 / $901 / $77.5k. Re-fitted the growth constant from those three samples: k = 0.2182 → **0.214 /s** (now within ≈3 %).
 - Foreground (out-of-focus) nodes restricted to bear/bull colours — the big bokeh discs in the reference are always red or green.
+
+### Pass 3 (detail)
+- 2× zoomed comparison of the wallet / chart / #1-trader cards.
+- Trade counter and multiplier re-fitted to the readable frames: trades 13 @2 s → 144 @30 s (≈4.67/s), "X" 2.45 → 9.00 (≈0.233/s).
+- Wallet stats row raised (bottom 16 → 58 px) and enlarged to 17 px; balance tinted pink-white with a stronger glow, as in the reference.
+- Candle generator: weaker sinusoidal drift and larger noise so the chart reads as choppy price action instead of a smooth wave.
