@@ -6,15 +6,16 @@ import { BrainScene, SliceView, buildBrain, type FrameInfo } from './BrainScene'
 
 export const W = 1152, H = 1446;
 const CORTEX_W = 836, CORTEX_H = 740; // 3D viewport inside the cortex panel
-const PHASE = 4.2; // seconds per agent focus (video: planner→research→critic→memory→coder→executor)
-const CYCLE = PHASE * 6 + 6.5; // then consensus 6/6 hold
+const PHASE = 2.0; // seconds per agent focus (video: ~2.0–2.3 s each, cross-fade ≈0.3 s)
+const LOOPS = 2; // the six agents are visited twice…
+const CYCLE = PHASE * 6 * LOOPS + 7; // …then "consensus · 6/6" holds (video: from ≈24 s to the end)
 
 /** Which agent is in focus at time t (6 = consensus). */
 export function phaseAt(t: number) {
   const c = t % CYCLE;
-  return c >= PHASE * 6 ? 6 : Math.floor(c / PHASE);
+  return c >= PHASE * 6 * LOOPS ? 6 : Math.floor(c / PHASE) % 6;
 }
-const ORDER = [0, 1, 2, 3, 4, 5]; // planner, research, critic, memory, coder, executor
+const ORDER = [0, 1, 4, 2, 5, 3]; // planner, research, coder, critic, executor, memory (AGENTS indices)
 
 function Wave({ active }: { active?: boolean }) {
   return (
