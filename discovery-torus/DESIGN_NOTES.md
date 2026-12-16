@@ -80,3 +80,8 @@ JetBrains Mono everywhere (the video's font is a geometric mono — closest Goog
 - Rose chart re-measured: centre (178,190), outer ring r 124, wedge radii 36–118, hot wedge moved to the MATH/BIO quadrant (index 3), muted navy/teal palette; KERNEL label moved inside the ring (no clash with the title).
 - Benchmark dumbbell axis re-mapped (0 → x172, 600 → x362, rows every 44 px); dot radius 8 → 6.5.
 - Pareto bars scaled to 65 % height; token-flow amplitude reduced to a tighter braided band.
+
+### Pass 2 (animation)
+- 4-frame sequence (3/8/14/22 s) vs. the video: the colour band was drifting randomly. Now the **amber band travels clockwise ≈12°/s** (bottom-left @3 s → left @8 s → top @14 s) and a rim-masked teal band bursts around 8 s and 22 s, as in the reference.
+- Rose: the amber "hot" domain now moves every ≈5.5 s (right → left → lower-left → right) and swells to full radius, matching the video's sequence.
+- Pareto: amber highlight stays on StaleBench, then jumps to Timeout (≈22 s in the video).

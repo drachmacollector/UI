@@ -112,7 +112,7 @@ export class TorusScene {
           float amber = smoothstep(0.75, 0.1, d);
           float d2 = abs(mod(ang - (uSweep + 2.6) + 3.14159, 6.28318) - 3.14159);
           float amber2 = smoothstep(0.4, 0.0, d2) * 0.6;
-          float tealB = smoothstep(0.7, 0.0, abs(mod(ang - (uSweep + 1.4) + 3.14159, 6.28318) - 3.14159)) * uTeal;
+          float tealB = smoothstep(0.7, 0.0, abs(mod(ang - (uSweep - 0.5) + 3.14159, 6.28318) - 3.14159)) * uTeal * smoothstep(0.5, 0.9, rad);
           amber *= smoothstep(0.55, 0.95, rad); amber2 *= smoothstep(0.55, 0.95, rad);
           vec3 c = mix(aCol, vec3(1.0, 0.72, 0.22), max(amber, amber2) * 0.92);
           c = mix(c, vec3(0.25, 0.9, 0.85), tealB * 0.8);
@@ -172,8 +172,9 @@ export class TorusScene {
   frame(t: number) {
     // slow spin about the torus' own axis; amber band drifts the opposite way
     this.group.rotation.z = Math.sin(t * 0.15) * 0.12; // gentle sway; the thick side stays left like the reference
-    this.strandMat.uniforms.uSweep.value = -2.2 + Math.sin(t * 0.21) * 0.9 - t * 0.05;
-    this.strandMat.uniforms.uTeal.value = 0.5 + 0.5 * Math.sin(t * 0.37);
+    // amber band travels clockwise around the rim (≈ -12°/s): bottom-left @3 s → left @8 s → top @14 s
+    this.strandMat.uniforms.uSweep.value = THREE.MathUtils.degToRad(225 - 12 * (t - 3));
+    this.strandMat.uniforms.uTeal.value = 0.35 + 0.65 * Math.max(0, Math.sin((t - 5.5) * 0.45)); // teal bursts ≈8 s and ≈22 s
     this.strandMat.uniforms.uTime.value = t;
     this.renderer.render(this.scene, this.camera);
     return { spin: (109.5 + t * 6.9) % 360 };

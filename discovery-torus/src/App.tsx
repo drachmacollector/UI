@@ -273,8 +273,9 @@ function Rose() {
   const tick = useTick(1400);
   const base = [0.6, 0.5, 0.42, 0.98, 0.45, 0.72, 0.8, 0.66];
   const colors = ['#3c3f6e', '#2f5d6e', '#2b3f66', '#f2a73a', '#2f4a6a', '#4a4e60', '#545866', '#2c5e66'];
-  const hot = 3;
-  const r = (i: number) => 36 + 82 * (base[i] + 0.07 * Math.sin(tick * 0.9 + i * 2));
+  // the highlighted (amber) domain moves every ≈5.5 s (video: right @3 s, left @8 s, lower-left @14 s, right @22 s)
+  const hot = [2, 6, 5, 2, 3][Math.floor((tick * 1.4) / 5.5) % 5];
+  const r = (i: number) => 36 + 82 * ((i === hot ? 0.98 : base[i] * 0.85) + 0.07 * Math.sin(tick * 0.9 + i * 2));
   const cx = 178, cy = 190;
   const path = (i: number) => {
     const a0 = (i / 8) * Math.PI * 2 - Math.PI / 2 + 0.03, a1 = ((i + 1) / 8) * Math.PI * 2 - Math.PI / 2 - 0.03;
@@ -287,7 +288,7 @@ function Rose() {
       <svg width="360" height="330">
         <circle cx={cx} cy={cy} r="124" fill="none" stroke="#1c2232" strokeWidth="1.2" />
         <circle cx={cx} cy={cy} r="86" fill="none" stroke="#121826" strokeWidth="1" />
-        {base.map((_, i) => <path key={i} d={path(i)} fill={colors[i]} opacity={i === hot ? 1 : 0.85} style={{ transition: 'd .9s cubic-bezier(.2,.8,.2,1)' }} />)}
+        {base.map((_, i) => <path key={i} d={path(i)} fill={i === hot ? '#f2a73a' : colors[i] === '#f2a73a' ? '#3b4a6a' : colors[i]} opacity={i === hot ? 1 : 0.85} style={{ transition: 'd .9s cubic-bezier(.2,.8,.2,1)' }} />)}
         <circle cx={cx} cy={cy} r="27" fill="#07090f" stroke="#f2a73a" strokeWidth="2" />
         <text x={cx} y={cy + 5} textAnchor="middle" fill="#f2a73a" fontSize="14" fontFamily="JetBrains Mono">{14293 + tick}</text>
         <text x={cx} y="56" textAnchor="middle" className="ax">KERNEL</text>
@@ -337,7 +338,7 @@ function Pareto() {
   const tick = useTick(1900);
   const labels = ['ShapeErr', 'Timeout', 'MemLeak', 'StaleBench', 'DataLeak', 'TypeError', 'Other'];
   const vals = [1, 0.58, 0.33, 0.21, 0.14, 0.07, 0.05];
-  const hot = 3;
+  const hot = [3, 3, 3, 1, 1][Math.floor((tick * 1.9) / 6) % 5]; // amber bar: StaleBench, later Timeout (video ≈22 s)
   const bx = (i: number) => 26 + i * 47;
   const cum: number[] = [];
   vals.reduce((s, v, i) => { cum[i] = s + v; return s + v; }, 0);
