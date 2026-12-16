@@ -85,3 +85,7 @@ Terminal reveals lines over time; axis tags track the forecast values.
 - Verdict sequence matches the reference (MISS in round 1, HIT afterwards): the mock "real" path is steered into/outside the p10–p90 band.
 - Loop is now 54 s: 5 scored rounds + a held 6th forecast with the closing caption fading in ≈4 s before the loop restarts.
 - Price axis re-measured: 154 px per $1 000, 81,000 at y 542.
+
+### Pass 3 (detail)
+- 1.5× zoomed comparison of the bottom panels: big median enlarged 52 → 58 px (the reference digits span ≈23 % of the panel width) and nudged up; added the faint warm under-glow the NEXT 24 panel has in the video.
+- Terminal, p90/p10/spread block and slider already matched in position and colour; no change.
