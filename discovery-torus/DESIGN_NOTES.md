@@ -73,3 +73,10 @@ JetBrains Mono everywhere (the video's font is a geometric mono — closest Goog
 - Chip x-positions were measured from a 2× crop of the 4.5 s frame.
 
 ## Refinement log
+
+### Pass 1
+- Torus rebuilt as a **variable-thickness ring** (tube 0.1→0.65 of R, thick on the left) seen at ~30°: reproduces the reference's off-centre crescent hole; scaled to (0.66, 0.88) so it fills the panel height like the video; 260 chords + blue haze sprite fill the hole; strand alpha raised for the brighter left side.
+- Amber sweep restricted to the outer rim (radial mask) instead of whole sectors.
+- Rose chart re-measured: centre (178,190), outer ring r 124, wedge radii 36–118, hot wedge moved to the MATH/BIO quadrant (index 3), muted navy/teal palette; KERNEL label moved inside the ring (no clash with the title).
+- Benchmark dumbbell axis re-mapped (0 → x172, 600 → x362, rows every 44 px); dot radius 8 → 6.5.
+- Pareto bars scaled to 65 % height; token-flow amplitude reduced to a tighter braided band.

@@ -62,8 +62,8 @@ function TorusPanel() {
       if (spinRef.current) spinRef.current.textContent = `SPIN ${spin.toFixed(1)}°`;
       if (retRef.current) {
         // reticle wanders between candidate points inside the hole
-        const x = 540 + Math.sin(t * 0.43) * 70 + Math.sin(t * 1.1) * 18;
-        const y = 300 + Math.cos(t * 0.31) * 90 + Math.cos(t * 0.9) * 14;
+        const x = 560 + Math.sin(t * 0.43) * 50 + Math.sin(t * 1.1) * 14;
+        const y = 330 + Math.cos(t * 0.31) * 110 + Math.cos(t * 0.9) * 14;
         retRef.current.style.transform = `translate(${x}px, ${y}px)`;
       }
     };
@@ -253,7 +253,7 @@ function TokenFlow() {
     for (const [col, lw, ph, amp] of lines) {
       c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
       for (let x = 0; x <= 1180; x += 3) {
-        const y = 25 + amp * (Math.sin(x / 31 + t * 1.6 + ph) * 3.5 + Math.sin(x / 9 + t * 2.3 + ph * 2) * 1.6 + Math.sin(x / 140 - t * 0.4 + ph) * 3);
+        const y = 25 + amp * (Math.sin(x / 31 + t * 1.6 + ph) * 2.2 + Math.sin(x / 9 + t * 2.3 + ph * 2) * 1.0 + Math.sin(x / 140 - t * 0.4 + ph) * 2.2);
         x ? c.lineTo(x, y) : c.moveTo(x, y);
       }
       c.stroke();
@@ -271,27 +271,27 @@ function TokenFlow() {
 
 function Rose() {
   const tick = useTick(1400);
-  const base = [0.62, 0.78, 0.86, 0.66, 0.5, 0.98, 0.72, 0.55];
-  const colors = ['#4a4f8c', '#3b6f86', '#5c607a', '#2d3c66', '#3c4c6d', '#f2a73a', '#4f5468', '#2f6e74'];
-  const hot = 5;
-  const r = (i: number) => 44 + 70 * (base[i] + 0.08 * Math.sin(tick * 0.9 + i * 2));
-  const cx = 180, cy = 165;
+  const base = [0.6, 0.5, 0.42, 0.98, 0.45, 0.72, 0.8, 0.66];
+  const colors = ['#3c3f6e', '#2f5d6e', '#2b3f66', '#f2a73a', '#2f4a6a', '#4a4e60', '#545866', '#2c5e66'];
+  const hot = 3;
+  const r = (i: number) => 36 + 82 * (base[i] + 0.07 * Math.sin(tick * 0.9 + i * 2));
+  const cx = 178, cy = 190;
   const path = (i: number) => {
     const a0 = (i / 8) * Math.PI * 2 - Math.PI / 2 + 0.03, a1 = ((i + 1) / 8) * Math.PI * 2 - Math.PI / 2 - 0.03;
-    const rr = r(i), r0 = 36;
+    const rr = r(i), r0 = 32;
     return `M${cx + Math.cos(a0) * r0} ${cy + Math.sin(a0) * r0} L${cx + Math.cos(a0) * rr} ${cy + Math.sin(a0) * rr} A${rr} ${rr} 0 0 1 ${cx + Math.cos(a1) * rr} ${cy + Math.sin(a1) * rr} L${cx + Math.cos(a1) * r0} ${cy + Math.sin(a1) * r0} A${r0} ${r0} 0 0 0 ${cx + Math.cos(a0) * r0} ${cy + Math.sin(a0) * r0}Z`;
   };
   return (
     <div className="bp p-rose">
       <div className="bp-h">DISCOVERY MERGES BY DOMAIN</div>
       <svg width="360" height="330">
-        <circle cx={cx} cy={cy} r="150" fill="none" stroke="#1a2030" strokeWidth="1.2" />
-        <circle cx={cx} cy={cy} r="104" fill="none" stroke="#121826" strokeWidth="1" />
+        <circle cx={cx} cy={cy} r="124" fill="none" stroke="#1c2232" strokeWidth="1.2" />
+        <circle cx={cx} cy={cy} r="86" fill="none" stroke="#121826" strokeWidth="1" />
         {base.map((_, i) => <path key={i} d={path(i)} fill={colors[i]} opacity={i === hot ? 1 : 0.85} style={{ transition: 'd .9s cubic-bezier(.2,.8,.2,1)' }} />)}
-        <circle cx={cx} cy={cy} r="30" fill="#07090f" stroke="#f2a73a" strokeWidth="2" />
+        <circle cx={cx} cy={cy} r="27" fill="#07090f" stroke="#f2a73a" strokeWidth="2" />
         <text x={cx} y={cy + 5} textAnchor="middle" fill="#f2a73a" fontSize="14" fontFamily="JetBrains Mono">{14293 + tick}</text>
-        <text x={cx} y="18" textAnchor="middle" className="ax">KERNEL</text>
-        <text x={cx} y="326" textAnchor="middle" className="ax">MATH</text>
+        <text x={cx} y="56" textAnchor="middle" className="ax">KERNEL</text>
+        <text x={cx} y="328" textAnchor="middle" className="ax">MATH</text>
         <text x="4" y={cy + 4} className="ax">SYSTEMS</text>
         <text x="356" y={cy + 4} textAnchor="end" className="ax">BIO</text>
       </svg>
@@ -320,8 +320,8 @@ function Benchmarks() {
               <line x1={X(a)} x2={X(b)} y1={y} y2={y} stroke="#59606f" strokeWidth="1.5" />
               <circle cx={mid} cy={y} r="2.6" fill="#c9ced8" style={{ transition: 'cx 1s ease' }} />
               {c === 'red' && <circle cx={X(a)} cy={y} r="13" fill="rgba(255,77,106,.28)" />}
-              <circle cx={X(a)} cy={y} r="8" fill={c === 'red' ? '#ff4d6a' : '#f2f4f8'} />
-              <circle cx={X(b)} cy={y} r="8" fill={c === 'green' ? '#3fc6a8' : '#07090f'} stroke={c === 'green' ? '#3fc6a8' : '#d4d8e0'} strokeWidth="1.6" />
+              <circle cx={X(a)} cy={y} r="6.5" fill={c === 'red' ? '#ff4d6a' : '#f2f4f8'} />
+              <circle cx={X(b)} cy={y} r="6.5" fill={c === 'green' ? '#3fc6a8' : '#07090f'} stroke={c === 'green' ? '#3fc6a8' : '#d4d8e0'} strokeWidth="1.6" />
               <text x="458" y={y + 4} textAnchor="end" className={'bpct ' + c}>{pct}</text>
             </g>
           );
@@ -342,7 +342,7 @@ function Pareto() {
   const cum: number[] = [];
   vals.reduce((s, v, i) => { cum[i] = s + v; return s + v; }, 0);
   const tot = cum[cum.length - 1];
-  const pY = (v: number) => 268 - (v / tot) * 220;
+  const pY = (v: number) => 268 - (v / tot) * 214 + 4;
   return (
     <div className="bp p-pareto">
       <div className="bp-h">EVALUATOR REJECTIONS | PARETO</div>
@@ -350,7 +350,7 @@ function Pareto() {
         <text x="350" y="56" className="ax2" textAnchor="end">100 %</text>
         <text x="350" y="160" className="ax2" textAnchor="end">50 %</text>
         {vals.map((v, i) => {
-          const h = v * 230 * (1 + 0.04 * Math.sin(tick + i));
+          const h = v * 150 * (1 + 0.04 * Math.sin(tick + i));
           return <rect key={i} x={bx(i)} y={268 - h} width="36" height={h} fill={i === hot ? '#f2a73a' : i === 0 ? '#2e4d72' : i === 1 ? '#3b404d' : '#26364f'} style={{ transition: 'all .8s ease' }} />;
         })}
         <polyline points={vals.map((_, i) => `${bx(i) + 18},${pY(cum[i])}`).join(' ')} fill="none" stroke="#e6e9ef" strokeWidth="1.6" />

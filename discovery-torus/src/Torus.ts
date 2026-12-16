@@ -9,7 +9,7 @@ import { makeNoise3 } from '../../shared/noise';
  */
 const R_MAJOR = 1.0, R_MINOR = 1.0;
 /** tube radius varies around the ring: thick on the left, thin on the right → crescent-shaped hole. */
-const tube = (u: number) => 0.14 + 0.62 * Math.pow((1 - Math.cos(u)) / 2, 1.4);
+const tube = (u: number) => 0.1 + 0.55 * Math.pow((1 - Math.cos(u)) / 2, 1.4);
 
 export class TorusScene {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera;
@@ -51,7 +51,7 @@ export class TorusScene {
       const wind = (R() - 0.5) * 3.2; // how fast the strand winds around the tube
       const rr = R_MINOR * (0.75 + 0.45 * Math.pow(R(), 0.6));
       const c = palette[Math.floor(R() * palette.length)];
-      const a = 0.05 + 0.17 * Math.pow(R(), 2.4);
+      const a = 0.07 + 0.2 * Math.pow(R(), 2.2);
       let prev = null as null | number[];
       let prevU = 0;
       for (let k = 0; k <= SEG; k++) {
@@ -106,8 +106,8 @@ export class TorusScene {
           vec4 w = modelMatrix * vec4(position,1.);
           gl_Position = projectionMatrix * viewMatrix * w;
           // amber band anchored around the bottom-left of the ring in screen space, drifting with uSweep
-          float ang = atan(w.y + 0.02, w.x + 0.2);
-          float rad = length(w.xy - vec2(-0.2, -0.02));
+          float ang = atan(w.y, w.x + 0.1);
+          float rad = length(w.xy - vec2(-0.1, 0.0)) * 1.25;
           float d = abs(mod(ang - uSweep + 3.14159, 6.28318) - 3.14159);
           float amber = smoothstep(0.75, 0.1, d);
           float d2 = abs(mod(ang - (uSweep + 2.6) + 3.14159, 6.28318) - 3.14159);
@@ -156,17 +156,17 @@ export class TorusScene {
 
     const hz = document.createElement('canvas'); hz.width = hz.height = 128;
     const hc = hz.getContext('2d')!; const gr = hc.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(90,130,200,0.35)'); gr.addColorStop(0.6, 'rgba(60,90,160,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    gr.addColorStop(0, 'rgba(90,130,210,0.5)'); gr.addColorStop(0.6, 'rgba(60,90,170,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     hc.fillStyle = gr; hc.fillRect(0, 0, 128, 128);
     const haze = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hz), transparent: true, blending: THREE.AdditiveBlending, depthTest: false }));
-    haze.scale.set(1.6, 2.2, 1); haze.position.set(0.35, 0, 0);
+    haze.scale.set(1.5, 2.3, 1); haze.position.set(0.42, 0, 0.2);
     // tilt so the ring reads as a tall ellipse with the hole offset to the right
-    this.group.rotation.set(0.12, 0.62, 0);
+    this.group.rotation.set(0.1, 0.5, 0);
     const holder = new THREE.Group();
     holder.add(haze, this.group);
-    holder.position.set(-0.08, -0.02, 0);
+    holder.position.set(-0.02, 0.0, 0);
     holder.rotation.z = -0.16;
-    holder.scale.set(0.7, 0.9, 0.8);
+    holder.scale.set(0.66, 0.88, 0.75);
     this.scene.add(holder);
   }
   frame(t: number) {
