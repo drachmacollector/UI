@@ -3,8 +3,10 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   build: {
+    chunkSizeWarningLimit: 1200,
     rollupOptions: {
       input: {
         index: resolve(__dirname, 'index.html'),

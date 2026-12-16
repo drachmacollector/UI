@@ -205,7 +205,7 @@ function FocusCard({ phase }: { phase: number }) {
 }
 
 function TaskIngest() {
-  const tick = useTick(1800);
+  const tick = useTick(4200);
   const start = tick % INGEST.length;
   const rows = Array.from({ length: 9 }, (_, i) => INGEST[(start + i) % INGEST.length]);
   const routed = 8 + (tick % 3 === 0 ? 0 : 0);
@@ -263,11 +263,12 @@ function AgentChat({ phase }: { phase: number }) {
 
 function Throughput() {
   const tick = useTick(250);
-  const [pts, setPts] = useState<number[]>(() => Array.from({ length: 18 }, () => rand(3, 8)));
+  // the series grows left→right across the 30 s axis (video: ≈13 s of data at 9.5 s), values hover 3–9 tasks
+  const [pts, setPts] = useState<number[]>(() => Array.from({ length: Math.min(110, Math.floor(appTime() * 4) + 16) }, (_, i) => 4 + Math.sin(i * 0.7) * 1.6 + rand(-0.8, 0.8)));
   useEffect(() => {
     setPts((p) => {
-      const n = [...p, Math.max(1.5, Math.min(36, p[p.length - 1] + rand(-2.4, 2.6) + (p.length > 60 ? 0.35 : 0.05)))];
-      return n.length > 120 ? n.slice(1) : n;
+      if (p.length >= 120) return [rand(3, 6)];
+      return [...p, Math.max(2, Math.min(10, p[p.length - 1] + rand(-1.6, 1.6) + (5.2 - p[p.length - 1]) * 0.15))];
     });
   }, [tick]);
   const W2 = 380, H2 = 150, max = 40;

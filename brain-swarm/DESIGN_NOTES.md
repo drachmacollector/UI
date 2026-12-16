@@ -116,3 +116,9 @@ States: no pointer interactions are shown in the video (it is an autonomous repl
 - Gyri frequency lowered again (2.05) with thinner iso-band → fewer, longer, smoother sulci; added a **fresnel rim** (edge-on surface points darken/thicken) for the glassy dark outline of the reference; active lobe fill alpha ×2.3 for the broad cyan wash.
 - X-ray sweep re-timed to ≈7.5 s and ≈18 s (video shows it at 8 s and 18 s).
 - Fixed a crash for negative timeline values (`?t` smaller than load time) in the phase calculation; labels near the viewport edges now flip inward instead of being clipped.
+
+### Pass 3 (detail)
+- 1.5× zoomed comparison of the bottom third: chat rows tightened 29 → 25 px with bolder agent names; ingest titles medium weight; footer handle 18 px/600.
+- Throughput now matches the reference behaviour: the series **grows left→right** along the 0–30 s axis (≈4 samples/s) with values hovering 3–9 instead of a scrolling window climbing to 15+; resets after 30 s.
+- Task-ingest list rotates every 4.2 s (was 1.8 s; the video list is nearly static during 30 s).
+- Production build: `base: './'` so `dist/` works from any path.
