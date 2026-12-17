@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stage } from '../../shared/Stage';
-import { appTime, fmt, rand, setupCanvas, useTick } from '../../shared/util';
+import { appTime, createPointer, fmt, rand, setupCanvas, useSize, useTick } from '../../shared/util';
 import { TorusScene } from './Torus';
 
-export const W = 1214, H = 1498;
-const TORUS_W = 880, TORUS_H = 846;
 
 type Tone = 'grey' | 'teal' | 'amber' | 'violet';
 // chip grid: [label, tone, column offset in px, row]
@@ -37,7 +35,7 @@ function TopBars({ t }: { t: number }) {
       </div>
       <div className="chips">
         {CHIPS.map(([label, tone, x, row], i) => (
-          <span key={label} className={`chip ${tone}${i === activeChip ? ' hot' : ''}`} style={{ left: x, top: 9 + row * 31 }}>{label}</span>
+          <span key={label} className={`chip ${tone}${i === activeChip ? ' hot' : ''}`} style={{ left: `${(x / 1186) * 100}%`, top: 6 + row * 28 }}>{label}</span>
         ))}
       </div>
       <div className="statusrow">
@@ -49,47 +47,78 @@ function TopBars({ t }: { t: number }) {
 }
 
 function TorusPanel() {
+  const wrap = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   const spinRef = useRef<HTMLSpanElement>(null);
   const retRef = useRef<HTMLDivElement>(null);
+  const retLbl = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const s = new TorusScene(ref.current!, TORUS_W, TORUS_H);
-    let raf = 0;
-    const loop = () => {
+    const el = wrap.current!;
+    const r0 = el.getBoundingClientRect();
+    const s = new TorusScene(ref.current!, Math.max(1, r0.width), Math.max(1, r0.height));
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); if (r.width > 0) s.resize(r.width, r.height); });
+    ro.observe(el);
+    const ptr = createPointer(el);
+    const onDbl = () => { s.zoomT = 1; s.velX = s.velY = 0; };
+    el.addEventListener('dblclick', onDbl);
+    let raf = 0, last = performance.now();
+    const ret = { x: r0.width * 0.64, y: r0.height * 0.4, lock: 0 };
+    const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const t = appTime();
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      ptr.update(dt);
+      el.classList.toggle('grabbing', ptr.p.down);
+      s.input(dt, t, ptr.p);
       const { spin } = s.frame(t);
       if (spinRef.current) spinRef.current.textContent = `SPIN ${spin.toFixed(1)}°`;
       if (retRef.current) {
-        // reticle wanders between candidate points inside the hole
-        const x = 560 + Math.sin(t * 0.43) * 50 + Math.sin(t * 1.1) * 14;
-        const y = 330 + Math.cos(t * 0.31) * 110 + Math.cos(t * 0.9) * 14;
-        retRef.current.style.transform = `translate(${x}px, ${y}px)`;
+        // reticle wanders inside the hole; when the pointer is over the torus it hunts the cursor and locks on
+        const wx = s.w * 0.64 + Math.sin(t * 0.43) * s.w * 0.06 + Math.sin(t * 1.1) * 14;
+        const wy = s.h * 0.4 + Math.cos(t * 0.31) * s.h * 0.13 + Math.cos(t * 0.9) * 14;
+        const h = ptr.p.hover;
+        const tx = wx + (ptr.p.x - wx) * h, ty = wy + (ptr.p.y - wy) * h;
+        const k = 1 - Math.exp(-dt * (h > 0.5 ? 9 : 3));
+        ret.x += (tx - ret.x) * k; ret.y += (ty - ret.y) * k;
+        const dist = Math.hypot(tx - ret.x, ty - ret.y);
+        ret.lock += ((dist < 6 && h > 0.5 ? 1 : 0) - ret.lock) * (1 - Math.exp(-dt * 5));
+        retRef.current.style.transform = `translate3d(${ret.x.toFixed(1)}px, ${ret.y.toFixed(1)}px, 0) rotate(${(t * 40 * (1 - ret.lock)).toFixed(1)}deg) scale(${(1 + 0.25 * ret.lock).toFixed(3)})`;
+        retRef.current.style.setProperty('--lock', ret.lock.toFixed(3));
+        if (retLbl.current) {
+          retLbl.current.style.transform = `translate3d(${(ret.x + 24).toFixed(1)}px, ${(ret.y - 30).toFixed(1)}px, 0)`;
+          retLbl.current.style.opacity = ret.lock.toFixed(2);
+          if (ret.lock > 0.05) {
+            const theta = ((Math.atan2(ret.y - s.h / 2, ret.x - s.w / 2) * 180) / Math.PI + 360) % 360;
+            retLbl.current.innerHTML = `LOCK · strand #${(Math.floor(ret.x * 7 + ret.y * 13) % 23976).toString().padStart(5, '0')}<br/><span>θ ${theta.toFixed(1)}° · r ${(120 + (Math.hypot(ret.x - s.w / 2, ret.y - s.h / 2) / s.h) * 360).toFixed(0)}</span>`;
+          }
+        }
       }
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); s.renderer.dispose(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); ptr.dispose(); el.removeEventListener('dblclick', onDbl); s.renderer.dispose(); };
   }, []);
   const degs = ['0 DEG', '56 DEG', '140 DEG', '204 DEG', '254 DEG', '330 DEG'];
   const tick = useTick(1500);
   const sota = (0.990 + ((tick * 7) % 9) / 1000).toFixed(3);
   return (
-    <div className="torus">
+    <div className="torus" ref={wrap}>
       <canvas ref={ref} />
       <div className="deg-axis">
-        {degs.map((d, i) => <span key={d} style={{ top: 50 + i * 146 }}><i />{d}</span>)}
-        <b className="caret" style={{ top: 342 }}>▶</b>
+        {degs.map((d, i) => <span key={d} style={{ top: `${6 + i * 17.3}%` }}><i />{d}</span>)}
+        <b className="caret" style={{ top: '40%' }}>▶</b>
       </div>
       <div className="spin"><span ref={spinRef}>SPIN 109.5°</span> · AXIS LOCK</div>
       <div className="reticle" ref={retRef}>
         <svg width="40" height="40" viewBox="-20 -20 40 40"><circle r="9" fill="none" stroke="#e8ecf4" strokeWidth="1.6" /><circle r="3" fill="#e8ecf4" /><path d="M-18 0H-11M11 0H18M0 -18V-11M0 11V18" stroke="#e8ecf4" strokeWidth="1.6" /></svg>
         <div className="ret-line" />
       </div>
+      <div className="ret-lbl" ref={retLbl} />
       <div className="search-tag"><b>▌</b> [SEARCH-PLAN]<br />OPUS MAP_ELITES HOP (98.1%)</div>
-      <div className="candidate">
+      <div className="candidate" data-ui>
         <div className="c1">CANDIDATE cand-{(429 + tick).toString().padStart(4, '0')} | SHA-256 0x{(0x8f + tick * 13 % 200).toString(16).toUpperCase()} | SOTA {sota}</div>
         <div className="c2">OPUS PLAN: CYPHER MCTS HOP | GPT-6.1 SOL CODE-GEN</div>
       </div>
+      <div className="t-hint">drag · tilt &nbsp; scroll · zoom &nbsp; click · pulse &nbsp; double-click · reset</div>
     </div>
   );
 }
@@ -246,13 +275,15 @@ function Dispatch() {
 }
 
 function TokenFlow() {
-  const ref = useCanvas(1180, 50, (c, t) => {
+  const [box, size] = useSize<HTMLDivElement>();
+  const FW = Math.max(10, size.w);
+  const ref = useCanvas(FW, 46, (c, t) => {
     const lines = [
       ['rgba(220,226,236,0.85)', 1.3, 0, 1], ['rgba(242,167,58,0.8)', 1.1, 1.7, 0.8], ['rgba(63,198,184,0.8)', 1.1, 3.1, 0.7], ['rgba(157,140,255,0.6)', 1, 4.4, 0.6], ['rgba(200,205,215,0.5)', 1, 5.5, 0.9],
     ] as const;
     for (const [col, lw, ph, amp] of lines) {
       c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
-      for (let x = 0; x <= 1180; x += 3) {
+      for (let x = 0; x <= FW; x += 3) {
         const y = 25 + amp * (Math.sin(x / 31 + t * 1.6 + ph) * 2.2 + Math.sin(x / 9 + t * 2.3 + ph * 2) * 1.0 + Math.sin(x / 140 - t * 0.4 + ph) * 2.2);
         x ? c.lineTo(x, y) : c.moveTo(x, y);
       }
@@ -261,7 +292,7 @@ function TokenFlow() {
   });
   const tick = useTick(900);
   return (
-    <div className="tokenflow">
+    <div className="tokenflow" ref={box}>
       <div className="tf-h"><span>MODEL TOKEN FLOW &amp; COMPUTE SPEND | 30 MIN | STREAM</span><b>{(3.39 + Math.sin(tick) * 0.03).toFixed(2)} B TOK / MIN</b></div>
       <canvas ref={ref} />
       <div className="tf-legend"><span>sol.code</span><span className="amber">opus.plan</span><span className="teal">eval.isolate</span><span>graph.sync</span></div>
@@ -285,7 +316,7 @@ function Rose() {
   return (
     <div className="bp p-rose">
       <div className="bp-h">DISCOVERY MERGES BY DOMAIN</div>
-      <svg width="360" height="330">
+      <svg viewBox="0 0 360 330" preserveAspectRatio="xMidYMid meet">
         <circle cx={cx} cy={cy} r="124" fill="none" stroke="#1c2232" strokeWidth="1.2" />
         <circle cx={cx} cy={cy} r="86" fill="none" stroke="#121826" strokeWidth="1" />
         {base.map((_, i) => <path key={i} d={path(i)} fill={i === hot ? '#f2a73a' : colors[i] === '#f2a73a' ? '#3b4a6a' : colors[i]} opacity={i === hot ? 1 : 0.85} style={{ transition: 'd .9s cubic-bezier(.2,.8,.2,1)' }} />)}
@@ -310,7 +341,7 @@ function Benchmarks() {
   return (
     <div className="bp p-bench">
       <div className="bp-h"><span className="violet">BENCHMARK METRICS | BEFORE → AFTER</span></div>
-      <svg width="470" height="330">
+      <svg viewBox="0 0 470 310" preserveAspectRatio="xMidYMid meet">
         {rows.map(([n, a, b, pct, c], i) => {
           const y = 30 + i * 44;
           const jit = Math.sin(tick + i) * 6;
@@ -347,7 +378,7 @@ function Pareto() {
   return (
     <div className="bp p-pareto">
       <div className="bp-h">EVALUATOR REJECTIONS | PARETO</div>
-      <svg width="370" height="330">
+      <svg viewBox="0 0 370 310" preserveAspectRatio="xMidYMid meet">
         <text x="350" y="56" className="ax2" textAnchor="end">100 %</text>
         <text x="350" y="160" className="ax2" textAnchor="end">50 %</text>
         {vals.map((v, i) => {
@@ -371,10 +402,11 @@ export function App() {
   useTick(100);
   const t = appTime();
   return (
-    <Stage width={W} height={H} background="#020306">
+    <Stage background="#020306">
       <div className="app">
         <TopBars t={t} />
         <div className="main">
+          <div className="lcol"><Rose /><Benchmarks /><Pareto /></div>
           <TorusPanel />
           <div className="rcol">
             <DiscoveryLoad />
@@ -387,7 +419,6 @@ export function App() {
           </div>
         </div>
         <TokenFlow />
-        <div className="bottom"><Rose /><Benchmarks /><Pareto /></div>
       </div>
     </Stage>
   );

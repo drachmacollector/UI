@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stage } from '../../shared/Stage';
-import { appTime, fmt, setupCanvas } from '../../shared/util';
-import { CH, CW, FAN_STEP, KronosEngine, LOOP_LEN, NOW_X, PH, ROUNDS, ROUND_LEN, priceToY, type RoundState } from './Engine';
-
-export const W = 1340, H = 1140;
-const FAN_END = NOW_X + 14 + 24 * FAN_STEP;
+import { appTime, createPointer, fmt, setupCanvas } from '../../shared/util';
+import { KronosEngine, LOOP_LEN, PH, ROUNDS, yOf, type RoundState } from './Engine';
 
 const TERMINAL: [string, string, string, string?][] = [
   ['01', 'sonnet 5.5', '$ git clone github.com/shiyu-coder/Kronos'],
@@ -30,27 +27,15 @@ function ModelCard() {
   );
 }
 
-function PriceAxis() {
-  const ticks: number[] = [];
-  for (let p = 79000; p <= 84000; p += 500) ticks.push(p);
-  return (
-    <div className="axis">
-      {ticks.map((p) => (
-        <div key={p} className={'tick' + (p % 1000 === 0 ? ' major' : '')} style={{ top: priceToY(p) }}><i />{fmt(p)}</div>
-      ))}
-    </div>
-  );
-}
-
 function Tags({ s }: { s: RoundState }) {
   const show = s.local >= PH.median && s.local < PH.collapse + 0.3;
   const op = show ? 1 : 0;
   const tag = (label: string, v: number, cls: string) => (
-    <div className={'fan-tag ' + cls} style={{ top: priceToY(v), left: FAN_END - 6, opacity: op }}>
+    <div className={'fan-tag ' + cls} style={{ top: yOf(s, v), left: s.fanEnd - 6, opacity: op }}>
       <span>{label}</span><b>{fmt(v)}</b>
     </div>
   );
-  const axisTag = (v: number, cls: string, o = op) => <div className={'ax-tag ' + cls} style={{ top: priceToY(v), opacity: o }}>{fmt(v)}</div>;
+  const axisTag = (v: number, cls: string, o = op) => <div className={'ax-tag ' + cls} style={{ top: yOf(s, v), left: s.w - 146, opacity: o }}>{fmt(v)}</div>;
   return (
     <>
       {tag('p90', s.p90, 't-p90')}
@@ -102,46 +87,63 @@ function Terminal({ s }: { s: RoundState }) {
   );
 }
 
+const INIT: RoundState = { round: 1, phase: 'new candles in', status: 'new candles in', t: 0, local: 0, median: 81420, p90: 82180, p10: 80310, last: 80921, hit: null, spreadProgress: 0, nowX: 600, fanEnd: 1100, cy: 500, pc: 80921, k: 0.16, w: 1200, h: 900 };
+
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [s, setS] = useState<RoundState>({ round: 1, phase: 'new candles in', status: 'new candles in', t: 0, local: 0, median: 81420, p90: 82180, p10: 80310, last: 80921, hit: null, spreadProgress: 0 });
-  const [oy, setOy] = useState(500);
+  const hero = useRef<HTMLDivElement>(null);
+  const [s, setS] = useState<RoundState>(INIT);
   useEffect(() => {
-    const ctx = setupCanvas(canvas.current!, CW, CH);
-    const eng = new KronosEngine(ctx);
-    let raf = 0, lastUi = 0;
+    const el = hero.current!;
+    const r0 = el.getBoundingClientRect();
+    let ctx = setupCanvas(canvas.current!, Math.max(1, r0.width), Math.max(1, r0.height));
+    const eng = new KronosEngine(ctx, Math.max(1, r0.width), Math.max(1, r0.height));
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || (Math.round(r.width) === Math.round(eng.w) && Math.round(r.height) === Math.round(eng.h))) return;
+      ctx = setupCanvas(canvas.current!, r.width, r.height);
+      eng.resize(ctx, r.width, r.height);
+    });
+    ro.observe(el);
+    const ptr = createPointer(el);
+    let raf = 0, lastUi = 0, last = performance.now();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      ptr.update(dt);
       const t = appTime();
       const st = eng.state(t);
-      eng.draw(t, st);
-      if (now - lastUi > 66) { lastUi = now; setS(st); setOy(priceToY(eng.last())); }
+      eng.draw(t, st, ptr.p);
+      el.style.cursor = eng.hoverPath >= 0 ? 'pointer' : 'crosshair';
+      if (now - lastUi > 33) { lastUi = now; setS(st); }
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); ptr.dispose(); };
   }, []);
   const verdict = s.phase === 'verdict';
   const finale = s.t > LOOP_LEN - 4.2; // caption appears ≈53 s in the reference
+  const oy = yOf(s, s.last);
   return (
-    <Stage width={W} height={H} background="#010507">
+    <Stage background="#010507">
       <div className="app">
-        <div className="bg-glow" style={{ left: NOW_X - 300 }} />
-        <div className="slab" style={{ left: NOW_X - 30 }}><div className="slab-in" /></div>
-        <canvas ref={canvas} className="chart" />
-        <PriceAxis />
-        <ModelCard />
-        <div className={'round' + (verdict && !s.hit ? ' miss' : verdict ? ' hit' : '')} style={{ left: NOW_X - 140 }}>
-          <span className="dia">◆</span> ROUND {s.round}/{ROUNDS}<span className="sep" />{s.status}
+        <div className="hero" ref={hero}>
+          <div className="bg-glow" style={{ left: s.nowX - 300 }} />
+          <div className="slab" style={{ left: s.nowX - 30 }}><div className="slab-in" /></div>
+          <canvas ref={canvas} className="chart" />
+          <ModelCard />
+          <div className={'round' + (verdict && !s.hit ? ' miss' : verdict ? ' hit' : '')} style={{ left: s.nowX - 140 }}>
+            <span className="dia">◆</span> ROUND {s.round}/{ROUNDS}<span className="sep" />{s.status}
+          </div>
+          <div className="now" style={{ left: s.nowX - 22 }}>NOW</div>
+          <div className="kr-tag" style={{ left: s.nowX - 48, top: oy - 66, opacity: s.local >= PH.spray - 0.4 ? 1 : 0.85 }}>
+            <span className="dia">◆</span> KRONOS <span className="dim">· {s.local >= PH.spray ? '100 futures' : 'tokens 24'}</span>
+          </div>
+          {verdict && <div className={'verdict ' + (s.hit ? 'hit' : 'miss')} style={{ left: s.nowX + 70, top: oy + 34 }}><b>{s.hit ? 'HIT' : 'MISS'}</b> <span>{s.hit ? 'inside p10-p90' : 'outside p10-p90'}</span></div>}
+          <Tags s={s} />
+          <div className={'finale' + (finale ? ' on' : '')}>candles become <b>tokens.</b> the next move, predicted.<small>Kronos · 100 futures per round · scored against the real candle</small></div>
+          <div className="k-hint">hover a candle · OHLC &nbsp; hover the fan · distribution &nbsp; click a future · pin</div>
         </div>
-        <div className="now" style={{ left: NOW_X - 22 }}>NOW</div>
-        <div className="kr-tag" style={{ left: NOW_X - 48, top: oy - 66, opacity: s.local >= PH.spray - 0.4 ? 1 : 0.85 }}>
-          <span className="dia">◆</span> KRONOS <span className="dim">· {s.local >= PH.spray ? '100 futures' : 'tokens 24'}</span>
-        </div>
-        {verdict && <div className={'verdict ' + (s.hit ? 'hit' : 'miss')} style={{ left: NOW_X + 70, top: oy + 34 }}><b>{s.hit ? 'HIT' : 'MISS'}</b> <span>{s.hit ? 'inside p10-p90' : 'outside p10-p90'}</span></div>}
-        <Tags s={s} />
-        <div className={'finale' + (finale ? ' on' : '')}>candles become <b>tokens.</b> the next move, predicted.<small>Kronos · 100 futures per round · scored against the real candle</small></div>
         <div className="bottom"><NextPanel s={s} /><Terminal s={s} /></div>
-        
       </div>
     </Stage>
   );

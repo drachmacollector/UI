@@ -28,7 +28,18 @@ Direct URLs while `npm run dev` is running:
 - http://localhost:5173/mirofish-trader/
 - http://localhost:5173/kronos-forecast/
 
-URL flags: `?t=12.5` starts the timeline at 12.5 s, so you can jump to a moment from the video. `?native` renders at 1:1 design pixels with no fit-to-window scaling.
+URL flag: `?t=12.5` starts the timeline at 12.5 s, so you can jump to a moment from the video.
+
+## Layout and controls
+
+Every dashboard fills the whole browser window and reflows on resize (landscape and portrait). The central animation takes all the space left over by the side panels.
+
+| Dashboard | Controls |
+|---|---|
+| Brain swarm | drag to orbit (with inertia) · scroll to zoom · hover or click a lobe label (or click near a lobe) to focus that agent · double-click to reset. An x-ray lens magnifies and lights up the brain under the cursor. |
+| Discovery torus | drag to tilt (springs back) · scroll to zoom · click to send a shockwave through the strands · double-click to reset. The reticle hunts and locks onto the cursor; strands near the cursor brighten and bend. |
+| Mirofish | the swarm parts around the cursor and leans with parallax · hover a node to see its readout and links · click to send a vote shockwave. |
+| Kronos | crosshair with a price and time readout · hover a candle for OHLC · hover the forecast fan to see the distribution of all 100 futures at that step (p10, median, p90) with the nearest future highlighted · click a future to pin it for the round · the orb swells when the cursor is near. |
 
 ## Tech choices
 
@@ -38,11 +49,12 @@ URL flags: `?t=12.5` starts the timeline at 12.5 s, so you can jump to a moment 
 - **SVG + CSS transitions** for the static-shaped charts: rose, dumbbell, pareto, throughput and bars. CSS keyframes handle the micro-animations (row slide-ins, caret blink, glow pulse).
 - **No animation library.** Every motion is driven by a single global clock (`shared/util.ts → appTime()`), so the timeline can be jumped with `?t=` and matched against video timestamps.
 - **Fonts:** JetBrains Mono, self-hosted via `@fontsource`, so it works offline.
-- **Fixed design canvas.** Each dashboard is authored at 2× the size it appears in its video, so 1 video px = 2 design px. `shared/Stage.tsx` scales it to fit any window. This is why the measurements in the design notes map directly to CSS.
+- **Full-viewport layouts.** CSS grid fills the window. Hero canvases size themselves with `ResizeObserver`, and `shared/util.ts → createPointer()` gives each hero smoothed pointer, drag, wheel and click state. The 2× design measurements in the DESIGN_NOTES still describe the panel styling.
 
 ## Tooling used for the analysis
 
 - `tools/extract_frames.sh` runs the ffprobe metadata pass, the 1 fps overview pass and the scene-change pass. It writes to `frames/`, which is git-ignored.
 - `tools/sheet.py` builds contact sheets. `tools/crop.py` makes zoomed detail crops.
-- `tools/shot.mjs` takes headless Playwright screenshots: `node tools/shot.mjs "/kronos-forecast/?native&t=5" out.png 1340 1140 2500`.
+- `tools/shot.mjs` takes Playwright screenshots against the dev server: `MOUSE=1300,450 node tools/shot.mjs "/kronos-forecast/?t=5" out.png 1920 1080 2500`.
+- `tools/interact.mjs` is a scripted interaction smoke test: drag, wheel, hover and click on each hero.
 - `tools/compare.py` builds side-by-side images of a video frame and a screenshot.

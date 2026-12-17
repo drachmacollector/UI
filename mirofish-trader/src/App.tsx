@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stage } from '../../shared/Stage';
-import { appTime, fmt, rand, setupCanvas, useTick } from '../../shared/util';
+import { appTime, createPointer, fmt, rand, setupCanvas, useSize, useTick } from '../../shared/util';
 import { SwarmNet } from './Network';
 
-export const W = 1322, H = 1260;
 const LOOP = 58; // the reference video compounds $1.54 → $385k over ~58 s, then we loop
 
 /** Compounding balance curve (exponential, like the reference). */
@@ -12,7 +11,7 @@ export function balanceAt(t: number) {
   return 1.54 * Math.exp(0.214 * tt) * (1 + 0.012 * Math.sin(tt * 3.1));
 }
 
-function useRafCanvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, t: number) => void, fps = 30) {
+function useRafCanvas(w: number, h: number, draw: (c: CanvasRenderingContext2D, t: number) => void, fps = 60) {
   const ref = useRef<HTMLCanvasElement>(null);
   const d = useRef(draw); d.current = draw;
   useEffect(() => {
@@ -78,14 +77,16 @@ function PriceChart({ t }: { t: number }) {
     });
   }, [tick]);
   const last = candles[candles.length - 1].c + Math.sin(t * 3) * 3;
-  const ref = useRafCanvas(376, 240, (c) => {
-    c.clearRect(0, 0, 376, 240);
+  const [box, size] = useSize<HTMLDivElement>();
+  const CWd = Math.max(60, size.w - 4);
+  const ref = useRafCanvas(CWd, 240, (c) => {
+    c.clearRect(0, 0, CWd, 240);
     const lo = Math.min(...candles.map((k) => k.l)), hi = Math.max(...candles.map((k) => k.h));
     const y = (v: number) => 220 - ((v - lo) / (hi - lo)) * 190;
     // dashed reference line
-    c.strokeStyle = 'rgba(255,60,150,0.25)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(0, 46); c.lineTo(376, 46); c.stroke(); c.setLineDash([]);
+    c.strokeStyle = 'rgba(255,60,150,0.25)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(0, 46); c.lineTo(CWd, 46); c.stroke(); c.setLineDash([]);
     candles.forEach((k, i) => {
-      const x = 8 + i * 5.6;
+      const x = 8 + i * ((CWd - 24) / 64);
       const up = k.c >= k.o;
       c.strokeStyle = up ? 'rgba(70,225,160,0.9)' : 'rgba(255,70,140,0.9)';
       c.fillStyle = c.strokeStyle;
@@ -97,7 +98,7 @@ function PriceChart({ t }: { t: number }) {
   const lo = Math.min(...candles.map((k) => k.l)), hi = Math.max(...candles.map((k) => k.h));
   const tagY = 220 - ((candles[candles.length - 1].c - lo) / (hi - lo)) * 190;
   return (
-    <div className="card chart">
+    <div className="card chart" ref={box}>
       <div className="c-h2"><span className="chip-m">BTC-5M</span><b className="px">${fmt(last, 2)}</b><span className="g sm">▲0.0{(Math.floor(t) % 9)}%</span></div>
       <canvas ref={ref} className="chart-cv" />
       <div className="px-tag" style={{ top: 58 + tagY - 12 }}>${fmt(last, 2).replace(',', '')}</div>
@@ -146,19 +147,37 @@ function TraderCard({ t }: { t: number }) {
 
 function NetworkPanel({ t }: { t: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const ctx = setupCanvas(ref.current!, 1310, 450);
-    const net = new SwarmNet(ctx, 1310, 450);
-    let raf = 0, last = 0;
-    const loop = (now: number) => { raf = requestAnimationFrame(loop); if (now - last < 33) return; last = now; net.draw(appTime()); };
+    const el = wrap.current!;
+    const r0 = el.getBoundingClientRect();
+    let ctx = setupCanvas(ref.current!, Math.max(1, r0.width), Math.max(1, r0.height));
+    const net = new SwarmNet(ctx, Math.max(1, r0.width), Math.max(1, r0.height));
+    const ro = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || (Math.round(r.width) === Math.round(net.w) && Math.round(r.height) === Math.round(net.h))) return;
+      ctx = setupCanvas(ref.current!, r.width, r.height);
+      net.resize(ctx, r.width, r.height);
+    });
+    ro.observe(el);
+    const ptr = createPointer(el);
+    let raf = 0, last = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      ptr.update(dt);
+      el.style.cursor = net.hovered ? 'pointer' : 'crosshair';
+      net.draw(appTime(), ptr.p);
+    };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); ptr.dispose(); };
   }, []);
   const bal = balanceAt(t);
   const tick = Math.floor(t * 1.2);
   return (
-    <div className="net">
+    <div className="net" ref={wrap}>
       <canvas ref={ref} />
+      <div className="net-hint">hover · inspect agent &nbsp; click · vote shockwave</div>
       <div className="net-h"><span>○ Mirofish · BTC</span><span className="dim">PRED SWARM</span></div>
       <div className="legend">
         {[['BEAR', '#ff2e5c'], ['BULL', '#2ee6a0'], ['MEDIAN', '#968c96'], ['CATALYST', '#e2b070'], ['CLUSTER', '#ebe1e8']].map(([k, c]) => <div key={k}><i style={{ background: c }} />{k}</div>)}
@@ -176,8 +195,10 @@ function NetworkPanel({ t }: { t: number }) {
 }
 
 function PnL({ t }: { t: number }) {
-  const ref = useRafCanvas(470, 160, (c, tt) => {
-    c.clearRect(0, 0, 470, 160);
+  const [box, size] = useSize<HTMLDivElement>();
+  const PW = Math.max(60, size.w);
+  const ref = useRafCanvas(PW, 160, (c, tt) => {
+    c.clearRect(0, 0, PW, 160);
     const T = tt % LOOP;
     const pts: [number, number][] = [];
     const N = 120;
@@ -185,7 +206,7 @@ function PnL({ t }: { t: number }) {
     for (let i = 0; i <= N; i++) {
       const ti = (i / N) * T;
       const v = balanceAt(ti) / maxV;
-      pts.push([6 + (i / N) * 456, 150 - v * 136]);
+      pts.push([6 + (i / N) * (PW - 14), 150 - v * 136]);
     }
     const g = c.createLinearGradient(0, 10, 0, 150);
     g.addColorStop(0, 'rgba(40,220,170,0.35)'); g.addColorStop(1, 'rgba(40,220,170,0)');
@@ -195,7 +216,7 @@ function PnL({ t }: { t: number }) {
   });
   const bal = balanceAt(t);
   return (
-    <div className="card pnl">
+    <div className="card pnl" ref={box}>
       <div className="c-h"><span>● PNL TOTAL <b className="g">+${fmt(bal - 1.54, 2)}</b></span><span>T {141 + Math.floor((t % LOOP) / 4)} · W 100.0%</span></div>
       <div className="pnl-y">+$1K</div>
       <canvas ref={ref} className="pnl-cv" />
@@ -278,14 +299,13 @@ export function App() {
   useTick(100);
   const t = appTime();
   return (
-    <Stage width={W} height={H} background="#070205">
+    <Stage background="#070205">
       <div className="app">
         <div className="vignette" />
         <Ticker t={t} />
         <div className="top"><Wallet t={t} /><PriceChart t={t} /><OrderBook t={t} /><TraderCard t={t} /></div>
         <NetworkPanel t={t} />
-        <div className="bottom"><PnL t={t} /><Recent /><Analytics /></div>
-        <ExecLog t={t} />
+        <div className="bottom"><PnL t={t} /><Recent /><Analytics /><ExecLog t={t} /></div>
       </div>
     </Stage>
   );

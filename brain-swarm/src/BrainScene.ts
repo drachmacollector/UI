@@ -114,10 +114,16 @@ const VERT = /* glsl */ `
   attribute float aKind; attribute float aLobe; attribute float aRand;
   uniform float uActive[6]; uniform float uConsensus; uniform float uPR; uniform float uSize;
   uniform float uSweep; uniform float uTime; uniform float uDark;
+  uniform vec2 uMouse; uniform float uLens; uniform float uAspect;
   varying vec4 vCol;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
+    // cursor "x-ray lens": points near the pointer are magnified outward and lit cyan
+    vec2 ndc = gl_Position.xy / gl_Position.w;
+    vec2 dm = (ndc - uMouse) * vec2(uAspect, 1.0);
+    float lens = uLens * smoothstep(0.34, 0.0, length(dm));
+    gl_Position.xy += (ndc - uMouse) * 0.22 * lens * gl_Position.w;
     vec3 nrm = normalize(normalMatrix * normalize(position * vec3(1.0, 1.35, 1.25)));
     float rim = 1.0 - abs(dot(nrm, normalize(-mv.xyz)));
     rim = smoothstep(0.72, 0.98, rim) * step(aKind, 1.5) * step(-0.5, -abs(aKind - 0.5) + 1.0);
@@ -149,6 +155,12 @@ const VERT = /* glsl */ `
     float gap = smoothstep(0.012, 0.03, abs(position.x - uSweep));
     a *= mix(0.0, 1.0, gap);
     a *= 1.0 + 0.6 * act;
+    // subtle shimmer so the cloud feels alive
+    a *= 0.86 + 0.14 * sin(uTime * 1.7 + aRand * 43.0);
+    if (uDark < 0.5) {
+      c = mix(c, aKind > 0.5 && aKind < 1.5 ? vec3(0.03, 0.42, 0.5) : vec3(0.2, 0.72, 0.82), lens * 0.85);
+      a = min(1.0, a * (1.0 + lens * 1.6)); s *= 1.0 + lens * 0.6;
+    }
     vCol = vec4(c, a);
     gl_PointSize = uSize * s * uPR * (3.2 / -mv.z);
   }
@@ -169,6 +181,7 @@ function brainMaterial(dark: boolean, pr: number, size: number) {
     uniforms: {
       uActive: { value: [0, 0, 0, 0, 0, 0] }, uConsensus: { value: 0 }, uPR: { value: pr }, uSize: { value: size },
       uSweep: { value: 9 }, uTime: { value: 0 }, uDark: { value: dark ? 1 : 0 },
+      uMouse: { value: new THREE.Vector2(9, 9) }, uLens: { value: 0 }, uAspect: { value: 1 },
     },
   });
 }
@@ -236,6 +249,9 @@ export class BrainScene {
   nodes: THREE.Points; w: number; h: number;
   active = new Float32Array(6); target = new Float32Array(6); consensus = 0; consensusTarget = 0;
   sweep = 9;
+  // interactive camera state
+  az = NaN; azVel = 0; elOff = 0; elVel = 0; zoomMul = 1; zoomTarget = 1; auto = 1; idle = 99;
+  par = new THREE.Vector2();
 
   constructor(canvas: HTMLCanvasElement, w: number, h: number, build: BrainBuild) {
     this.w = w; this.h = h;
@@ -257,6 +273,42 @@ export class BrainScene {
     this.nodes = new THREE.Points(ng, new THREE.PointsMaterial({ color: 0x0d1416, size: 7 * pr, sizeAttenuation: false, depthTest: false, transparent: true }));
     this.scene.add(this.nodes);
   }
+
+  resize(w: number, h: number) {
+    this.w = w; this.h = h;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // keep the whole brain in frame on tall/narrow viewports
+    this.camera.fov = w / h < 1.1 ? 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(14)) * 1.1 / (w / h))) : 28;
+    this.camera.updateProjectionMatrix();
+    this.mat.uniforms.uAspect.value = w / h;
+  }
+
+  /** Pointer input: drag deltas in px, wheel delta, hover position in NDC. */
+  input(dt: number, ptr: { dx: number; dy: number; wheel: number; down: boolean; nx: number; ny: number; sx: number; sy: number; hover: number; inside: boolean }) {
+    if (ptr.down) {
+      const vx = ptr.dx * 0.32 / Math.max(dt, 1 / 120), vy = ptr.dy * 0.2 / Math.max(dt, 1 / 120);
+      this.azVel = this.azVel * 0.5 + -vx * 0.5; this.elVel = this.elVel * 0.5 + vy * 0.5;
+      this.idle = 0;
+    } else this.idle += dt;
+    this.az += -ptr.dx * 0.32; this.elOff += ptr.dy * 0.2;
+    ptr.dx = 0; ptr.dy = 0;
+    if (ptr.wheel) { this.zoomTarget = THREE.MathUtils.clamp(this.zoomTarget * Math.exp(-ptr.wheel * 0.0006), 0.75, 2.2); ptr.wheel = 0; this.idle = Math.min(this.idle, 1); }
+    // inertia after release
+    if (!ptr.down) { this.az += this.azVel * dt; this.elOff += this.elVel * dt; this.azVel *= Math.exp(-dt * 3); this.elVel *= Math.exp(-dt * 3); }
+    this.elOff = THREE.MathUtils.clamp(this.elOff, -35, 50);
+    // auto-orbit pauses while the user is steering, then eases back in
+    const want = ptr.down || this.idle < 1.5 ? 0 : 1;
+    this.auto += (want - this.auto) * (1 - Math.exp(-dt * 1.2));
+    // when idle, slowly let elevation drift home
+    if (this.idle > 4) this.elOff *= Math.exp(-dt * 0.25);
+    this.par.set(ptr.sx * ptr.hover, ptr.sy * ptr.hover);
+    const u = this.mat.uniforms;
+    u.uMouse.value.set(ptr.nx, ptr.ny);
+    u.uLens.value = ptr.down ? u.uLens.value * Math.exp(-dt * 8) : ptr.hover;
+  }
+
+  resetView() { this.azVel = 0; this.elVel = 0; this.elOff = 0; this.zoomTarget = 1; }
 
   setActive(i: number, consensus: boolean) {
     this.target.fill(0);
@@ -283,11 +335,14 @@ export class BrainScene {
       b.lmat.color.setRGB(0.1 + on * 0.05, 0.16 + on * 0.45, 0.18 + on * 0.5);
     });
 
-    // camera orbit: ≈18°/s azimuth, gentle elevation + zoom breathing (matches on-screen readout)
-    const az = 53 + t * 18.1;
-    const el = 13 + 5.5 * Math.sin(t * 0.33 + 0.4);
-    const zoom = 1.03 + 0.08 * Math.sin(t * 0.23 + 1.2);
-    const dist = 5.2 / zoom;
+    // camera orbit: ≈18°/s azimuth (video readout), gentle elevation + zoom breathing, plus user steering
+    if (Number.isNaN(this.az)) this.az = 53 + t * 18.1;
+    this.az += 18.1 * dt * this.auto;
+    this.zoomMul += (this.zoomTarget - this.zoomMul) * (1 - Math.exp(-dt * 6));
+    const az = this.az + this.par.x * 8;
+    const el = THREE.MathUtils.clamp(13 + 5.5 * Math.sin(t * 0.33 + 0.4) * this.auto + this.elOff + this.par.y * 5, -40, 70);
+    const zoom = (1.03 + 0.08 * Math.sin(t * 0.23 + 1.2) * this.auto) * this.zoomMul;
+    const dist = 4.3 / zoom; // brain fills ~85 % of the hero height
     const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
     // az 90° = viewing the right hemisphere side-on with the frontal lobe to the right (matches the readout in the video)
     this.camera.position.set(Math.cos(a) * Math.cos(e) * dist, Math.sin(e) * dist + 0.05, Math.sin(a) * Math.cos(e) * dist);
@@ -305,7 +360,7 @@ export class BrainScene {
       const s = proj(p);
       return { ...s, front: p.dot(camDir) > 0 };
     });
-    return { screen, orch: proj(ORCH), az, el, zoom };
+    return { screen, orch: proj(ORCH), az: ((az % 360) + 360) % 360, el, zoom };
   }
 }
 
@@ -327,6 +382,11 @@ export class SliceView {
     const slabGeo = new THREE.BoxGeometry(0.1, 1.5, 0.22);
     this.slab = new THREE.Mesh(slabGeo, new THREE.MeshBasicMaterial({ color: 0x35c3d6, transparent: true, opacity: 0.32, depthTest: false, blending: THREE.AdditiveBlending }));
     this.scene.add(this.slab);
+  }
+  resize(w: number, h: number) {
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
   }
   frame(t: number, active: Float32Array, consensus: number) {
     this.mat.uniforms.uActive.value = Array.from(active);

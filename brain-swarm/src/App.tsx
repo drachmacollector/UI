@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Stage } from '../../shared/Stage';
-import { appTime, fmt, rand, randInt, useTick } from '../../shared/util';
+import { appTime, createPointer, fmt, rand, randInt, useTick } from '../../shared/util';
 import { AGENTS, CHAT_TABS, INGEST, LOG_LINES } from './data';
 import { BrainScene, SliceView, buildBrain, type FrameInfo } from './BrainScene';
 
-export const W = 1152, H = 1446;
-const CORTEX_W = 836, CORTEX_H = 740; // 3D viewport inside the cortex panel
 const PHASE = 2.0; // seconds per agent focus (video: ~2.0–2.3 s each, cross-fade ≈0.3 s)
 const LOOPS = 2; // the six agents are visited twice…
 const CYCLE = PHASE * 6 * LOOPS + 7; // …then "consensus · 6/6" holds (video: from ≈24 s to the end)
@@ -16,6 +14,20 @@ export function phaseAt(t: number) {
   return c >= PHASE * 6 * LOOPS ? 6 : Math.floor(c / PHASE) % 6;
 }
 const ORDER = [0, 1, 4, 2, 5, 3]; // planner, research, coder, critic, executor, memory (AGENTS indices)
+
+/** User focus override: hovering or clicking a lobe takes over the auto-cycle for a while. */
+const override = { phase: -1, until: 0, pinnedUntil: 0, hovering: false };
+export function focusAt(t: number) {
+  return performance.now() < override.until ? override.phase : phaseAt(t);
+}
+function focusAgent(agentIdx: number, ms: number, pin = false) {
+  override.phase = ORDER.indexOf(agentIdx);
+  override.until = performance.now() + ms;
+  if (pin) override.pinnedUntil = override.until;
+}
+function releaseAgent(ms = 2200) {
+  override.until = Math.max(performance.now() + ms, override.pinnedUntil);
+}
 
 function Wave({ active }: { active?: boolean }) {
   return (
@@ -85,27 +97,69 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
   const slices = useRef<(HTMLCanvasElement | null)[]>([]);
   const [phase, setPhase] = useState(0);
 
+  const viewRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const scene = new BrainScene(canvas.current!, CORTEX_W, CORTEX_H, build);
-    const views = (['axial', 'coronal', 'sagittal'] as const).map((a, i) => new SliceView(slices.current[i]!, 236, 168, build, a));
+    const vp = viewRef.current!;
+    const r0 = vp.getBoundingClientRect();
+    const scene = new BrainScene(canvas.current!, Math.max(1, r0.width), Math.max(1, r0.height), build);
+    scene.resize(Math.max(1, r0.width), Math.max(1, r0.height));
+    const views = (['axial', 'coronal', 'sagittal'] as const).map((a, i) => {
+      const c = slices.current[i]!, r = c.parentElement!.getBoundingClientRect();
+      return new SliceView(c, Math.max(1, r.width), Math.max(1, r.height), build, a);
+    });
+    const ro = new ResizeObserver(() => {
+      const r = vp.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) scene.resize(r.width, r.height);
+      views.forEach((v, i) => { const pr = slices.current[i]!.parentElement!.getBoundingClientRect(); if (pr.width > 0) v.resize(pr.width, pr.height); });
+    });
+    ro.observe(vp);
+    slices.current.forEach((c) => c && ro.observe(c.parentElement!));
+    const ptr = createPointer(vp);
+    const onDbl = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('[data-ui]')) scene.resetView(); };
+    vp.addEventListener('dblclick', onDbl);
     let raf = 0, last = performance.now(), lastPhase = -1, frameNo = 0;
+    let screen: FrameInfo['screen'] = [];
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const t = appTime();
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      const ph = phaseAt(t);
+      ptr.update(dt);
+      // click on the brain → focus the nearest lobe
+      while (ptr.p.clicks.length) {
+        const c = ptr.p.clicks.shift()!;
+        let best = -1, bd = 110 * 110;
+        screen.forEach((s2, i) => { const d = (s2.x - c.x) ** 2 + (s2.y - c.y) ** 2; if (d < bd) { bd = d; best = i; } });
+        if (best >= 0) focusAgent(best, 8000, true);
+      }
+      vp.classList.toggle('grabbing', ptr.p.down);
+      scene.input(dt, ptr.p);
+      if (override.hovering) scene.idle = 0; // hold the orbit while a lobe label is hovered
+      const ph = focusAt(t);
       if (ph !== lastPhase) { lastPhase = ph; setPhase(ph); scene.setActive(ph === 6 ? -1 : ORDER[ph], ph === 6); }
       const info: FrameInfo = scene.frame(t, dt);
+      screen = info.screen;
       if ((frameNo = (frameNo + 1) % 2) === 0) views.forEach((v) => v.frame(t, scene.active, scene.consensus)); // slices at half rate
-      info.screen.forEach((s, i) => {
-        const el = labels.current[i];
+      // label layout: pick a side, then push apart labels whose text boxes would collide
+      const lay = info.screen.map((s2, i) => ({ i, x: s2.x, y: s2.y, left: s2.x < 230 ? false : s2.x > scene.w - 250 ? true : s2.x < scene.w * 0.5, dy: 0 }));
+      const byY = [...lay].sort((a, b) => a.y - b.y);
+      for (let a = 0; a < byY.length; a++) for (let b = a + 1; b < byY.length; b++) {
+        const A = byY[a], B = byY[b];
+        if (A.left !== B.left || Math.abs(A.x - B.x) > 230) continue;
+        const gap = (B.y + B.dy) - (A.y + A.dy);
+        if (gap < 30) B.dy += 30 - gap;
+      }
+      lay.forEach((L) => {
+        const el = labels.current[L.i];
         if (!el) return;
-        const left = s.x < 230 ? false : s.x > CORTEX_W - 250 ? true : s.x < CORTEX_W * 0.5;
-        el.style.transform = `translate(${s.x}px, ${s.y}px)`;
-        el.dataset.side = left ? 'l' : 'r';
-        el.style.opacity = s.front ? '1' : '0.72';
+        const prev = parseFloat(el.dataset.dy || '0');
+        const dy = prev + (L.dy - prev) * Math.min(1, dt * 10); // ease so labels glide rather than jump
+        el.dataset.dy = String(dy);
+        el.style.transform = `translate3d(${L.x.toFixed(1)}px, ${L.y.toFixed(1)}px, 0)`;
+        el.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+        el.dataset.side = L.left ? 'l' : 'r';
+        el.style.opacity = info.screen[L.i].front ? '1' : '0.62';
       });
-      if (orchRef.current) orchRef.current.style.transform = `translate(${info.orch.x}px, ${info.orch.y}px)`;
+      if (orchRef.current) orchRef.current.style.transform = `translate3d(${info.orch.x.toFixed(1)}px, ${info.orch.y.toFixed(1)}px, 0)`;
       if (camRef.current) camRef.current.textContent = `cam az ${info.az.toFixed(1)}° el ${info.el.toFixed(1)}° · zoom ${info.zoom.toFixed(2)}x`;
       if (linksRef.current) linksRef.current.textContent = String(1282 + Math.floor(t * 2.9));
       if (sweepRef.current) {
@@ -115,7 +169,10 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
       }
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); scene.renderer.dispose(); views.forEach((v) => v.renderer.dispose()); };
+    return () => {
+      cancelAnimationFrame(raf); ro.disconnect(); ptr.dispose(); vp.removeEventListener('dblclick', onDbl);
+      scene.renderer.dispose(); views.forEach((v) => v.renderer.dispose());
+    };
   }, [build]);
 
   const focus = phase === 6 ? null : AGENTS[ORDER[phase]];
@@ -128,7 +185,7 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
           <span className="path">/swarm/agents · x-ray view · 6 lobes</span>
           <span className="p-right">agents 6 · links <span ref={linksRef}>1282</span> · [ ]</span>
         </div>
-        <div className="viewport">
+        <div className="viewport" ref={viewRef}>
           <Corner pos="tl" /><Corner pos="tr" /><Corner pos="bl" /><Corner pos="br" />
           <canvas ref={canvas} />
           <div className="labels">
@@ -136,7 +193,10 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
               const on = phase === 6 || (focus && focus.id === a.id);
               return (
                 <div key={a.id} ref={(el) => { labels.current[i] = el; }} className={'lbl' + (on ? ' on' : '')}>
-                  <div className="lbl-in">
+                  <div className="lbl-in" data-ui
+                    onPointerEnter={() => { override.hovering = true; focusAgent(i, 1e9); }}
+                    onPointerLeave={() => { override.hovering = false; releaseAgent(); }}
+                    onClick={() => focusAgent(i, 8000, true)}>
                     <div className="lbl-t">{a.file} · {a.lobe}</div>
                     <div className="lbl-s">{a.role} · {a.blurb}</div>
                     {a.id === 'critic' && flagged && <div className="flag">! flag · contrast 3.9:1</div>}
@@ -154,6 +214,7 @@ function Cortex({ build }: { build: ReturnType<typeof buildBrain> }) {
         </div>
         <div className="p-foot">
           <span ref={camRef}>cam az 53.3° el 16.5° · zoom 1.09x</span>
+          <span className="hint">drag · orbit &nbsp; scroll · zoom &nbsp; click a lobe · focus &nbsp; double-click · reset</span>
           <span>cortex 212,803 pts · tracts 276 · live</span>
         </div>
       </div>
@@ -193,7 +254,7 @@ function FocusCard({ phase }: { phase: number }) {
     : (() => { const a = AGENTS[ORDER[phase]]; return [['role', a.blurb], ['task', a.task], ['tool', a.tool], ['confidence', a.conf]] as [string, string][]; })();
   const title = phase === 6 ? 'consensus · 6/6' : AGENTS[ORDER[phase]].file;
   return (
-    <div className="focus" key={phase}>
+    <div className="focus" key={phase} data-ui>
       <div className="f-head"><span>{title}</span><span>⌃</span></div>
       {rows.map(([k, v], i) => (
         <div className="f-row" key={k} style={{ animationDelay: `${120 + i * 70}ms` }}>
@@ -280,7 +341,7 @@ function Throughput() {
   return (
     <div className="panel thr">
       <div className="p-head2"><b>THROUGHPUT</b><span className="p-right cy">tasks/min {(2.4 + last / 40).toFixed(1)}</span></div>
-      <svg width={W2 + 10} height={H2 + 14} className="thr-svg">
+      <svg viewBox={`0 0 ${W2 + 10} ${H2 + 14}`} preserveAspectRatio="xMinYMid meet" className="thr-svg">
         {[0, 10, 20, 30, 40].map((v) => (
           <g key={v}><line x1="22" x2={W2} y1={y(v)} y2={y(v)} stroke="#cfd6d7" strokeWidth="1" /><text x="4" y={y(v) + 3} fontSize="9" fill="#7b878a">{v}</text></g>
         ))}
@@ -354,15 +415,14 @@ export function App() {
   const build = useMemo(() => buildBrain(150000), []);
   useTick(100);
   const t = appTime();
-  const phase = phaseAt(t);
+  const phase = focusAt(t);
   return (
-    <Stage width={W} height={H} background="#d9dfe0">
+    <Stage background="#d9dfe0">
       <div className="app">
         <Header t={t} phase={phase} />
         <Kpis t={t} />
         <div className="main"><Cortex build={build} /></div>
-        <div className="row2"><TaskIngest /><AgentChat phase={phase} /></div>
-        <div className="row3"><Throughput /><AgentBars phase={phase} /><TailLog /></div>
+        <div className="lower"><TaskIngest /><AgentChat phase={phase} /><Throughput /><AgentBars phase={phase} /><TailLog /></div>
         <div className="footer">
           <span>every task: <b>plan → act → verify</b></span>
           <span className="handle">X: <b>@your_handle</b></span>

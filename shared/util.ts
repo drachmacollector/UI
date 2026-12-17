@@ -86,3 +86,71 @@ export function setupCanvas(c: HTMLCanvasElement, w: number, h: number, dpr = Ma
 const T_OFFSET = typeof location !== 'undefined' ? parseFloat(new URLSearchParams(location.search).get('t') || '0') || 0 : 0;
 const T_START = typeof performance !== 'undefined' ? performance.now() : 0;
 export const appTime = () => (performance.now() - T_START) / 1000 + T_OFFSET;
+
+/** Observe an element's CSS size (integer px). */
+export function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width), h = Math.round(e.contentRect.height);
+      setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
+
+/**
+ * Mutable pointer state for a hero element (no re-renders).
+ * x/y: element-local px · nx/ny: -1..1 (y up) · inside · down · sx/sy: smoothed nx/ny · hover: 0..1 eased presence.
+ */
+export type Pointer = { x: number; y: number; nx: number; ny: number; sx: number; sy: number; inside: boolean; down: boolean; hover: number; dx: number; dy: number; wheel: number; clicks: { x: number; y: number; t: number }[] };
+export function createPointer(el: HTMLElement): { p: Pointer; update: (dt: number) => void; dispose: () => void } {
+  const p: Pointer = { x: 0, y: 0, nx: 0, ny: 0, sx: 0, sy: 0, inside: false, down: false, hover: 0, dx: 0, dy: 0, wheel: 0, clicks: [] };
+  let lx = 0, ly = 0, moved = 0;
+  const set = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect();
+    p.x = e.clientX - r.left; p.y = e.clientY - r.top;
+    p.nx = (p.x / r.width) * 2 - 1; p.ny = -((p.y / r.height) * 2 - 1);
+  };
+  const onMove = (e: PointerEvent) => {
+    set(e); p.inside = true;
+    if (p.down) { p.dx += e.clientX - lx; p.dy += e.clientY - ly; moved += Math.abs(e.clientX - lx) + Math.abs(e.clientY - ly); }
+    lx = e.clientX; ly = e.clientY;
+  };
+  const onDown = (e: PointerEvent) => {
+    if ((e.target as HTMLElement).closest('[data-ui]')) return; // overlays handle their own clicks
+    set(e); p.down = true; lx = e.clientX; ly = e.clientY; moved = 0;
+    el.setPointerCapture(e.pointerId);
+  };
+  const onUp = (e: PointerEvent) => {
+    if (p.down && moved < 5) p.clicks.push({ x: p.x, y: p.y, t: performance.now() });
+    p.down = false;
+    try { el.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+  };
+  const onLeave = () => { if (!p.down) p.inside = false; };
+  const onWheel = (e: WheelEvent) => { e.preventDefault(); p.wheel += e.deltaY; };
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('pointerleave', onLeave);
+  el.addEventListener('wheel', onWheel, { passive: false });
+  return {
+    p,
+    update(dt: number) {
+      const k = 1 - Math.exp(-dt * 6);
+      p.sx += (p.nx - p.sx) * k; p.sy += (p.ny - p.sy) * k;
+      p.hover += ((p.inside ? 1 : 0) - p.hover) * (1 - Math.exp(-dt * 4));
+    },
+    dispose() {
+      el.removeEventListener('pointermove', onMove); el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp); el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('pointerleave', onLeave); el.removeEventListener('wheel', onWheel);
+    },
+  };
+}
